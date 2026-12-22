@@ -1,0 +1,4 @@
+const r=riverview,m=r.me,RAG=r.RAG;const g0=r.gl.render;const mute=()=>r.gl.render=()=>{},unmute=()=>r.gl.render=g0;
+const drop=()=>{const o=m.car;if(o){o.v.set(0,0,0);r.getOut(true);const i=r.left.indexOf(o);if(i>=0){r.left.splice(i,1);r.near(o.x,o.z).filter(b=>b.owner===o).forEach(b=>b.x=1e6);o.g.visible=false}}};
+const charge=(p,back,sp,ang=0,k=0)=>{drop();const V=r.parked.find(q=>!q.gone&&q.k===k&&Math.hypot(q.x-p.x,q.z-p.z)>80);const ry=p.ry-Math.PI/2+ang;m.y=0;r.getIn({V,from:'parked'});const c=m.car;c.ry=ry;r.upright(c,p.x-Math.cos(ry)*back,p.z+Math.sin(ry)*back);c.v.set(Math.cos(ry)*sp,0,-Math.sin(ry)*sp);m.x=c.x;m.z=c.z;return c};
+const openPeds=()=>r.peds.filter(p=>!p.rag&&!p.trail&&r.dry(p.x,p.z)&&Math.hypot(p.x-m.x,p.z-m.z)<220&&(()=>{for(let a=-22;a<12;a+=2){const x=p.x+Math.sin(p.ry)*a,z=p.z+Math.cos(p.ry)*a;if(!r.dry(x,z)||r.near(x,z).some(b=>r.pushOut(b,x,z,1.3))||r.cars.some(c=>Math.hypot(c.x-x,c.z-z)<5))return false}return true})());

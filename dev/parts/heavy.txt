@@ -1,0 +1,9 @@
+(()=>{const r=riverview,m=r.me,K=r.keys,out={};r.gl.render=()=>{};m.on=true;for(const k in K)K[k]=false;r.person(true);
+const measure=(name,start)=>{start();if(!m.rag){out[name]='none';return}let f=0,touch=null,maxBounce=0,low=9,peak=0,limbSpeed=0,n=0;while(m.rag&&m.rag.up===undefined&&f<1200){r.tick(1/60);f++;const P=m.rag.p,y=P[0].y-r.floorAt(P[0].x,P[0].z,P[0].y+.2);peak=Math.max(peak,y);
+ if(!touch&&y<.35)touch=[P[0].x,P[0].z];if(touch){low=Math.min(low,y);maxBounce=Math.max(maxBounce,y-low)}
+ if(touch){let s=0;for(const i of [7,8,13,14])s+=m.rag.p[i].distanceTo(m.rag.o[i])*120;limbSpeed+=s/4;n++}}
+ const P=m.rag?.p;out[name]={tumbleSecs:+(f/60).toFixed(2),slideAfterTouchdownM:touch&&P?+Math.hypot(P[0].x-touch[0],P[0].z-touch[1]).toFixed(1):null,biggestBounceM:+maxBounce.toFixed(2),peakM:+peak.toFixed(2),avgLimbSpeedOnGround:+(limbSpeed/Math.max(1,n)).toFixed(2)};let g=0;while(m.rag&&g<300){r.tick(1/60);g++}};
+const bail=mph=>()=>{const P=r.parked.filter(p=>!p.gone&&p.k===0)[6];r.getIn({V:P,from:'parked'});const V=m.car,sp=mph*.447;V.v.set(Math.cos(V.ry)*sp,0,-Math.sin(V.ry)*sp);V.f=sp;r.bail()};
+measure('bail30',bail(30));measure('bail60',bail(60));
+measure('fall12m',()=>{Object.assign(m,{x:r.X(766),z:r.Z(427)+8.2,y:12,vx:0,vz:0,vy:0,fly:false,ground:false,cy:13.68,face:0,yaw:Math.PI});let i=0;while(!m.rag&&i<300){r.tick(1/60);i++}});
+return JSON.stringify(out)})()

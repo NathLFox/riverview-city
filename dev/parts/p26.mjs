@@ -1,0 +1,2 @@
+import fs from 'node:fs'; let p = fs.readFileSync('parts/p18.mjs', 'utf8'); const a = 'r("self.riverview = { KIND,"'; if (p.split(a).length !== 2) throw 1;
+p = p.replace(a, () => `r("moveCars(dt, T0); movePeds(dt); moveTrains(dt);", "moveCars(dt, T0); moveTrains(dt);"); r("  const p = cam.position; aimSun(", "  movePeds(dt); // after the vehicles, so people react to where those really are\\n  const p = cam.position; aimSun(");\n` + a); fs.writeFileSync('parts/p18.mjs', p);

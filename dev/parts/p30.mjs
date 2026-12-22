@@ -1,0 +1,13 @@
+import fs from 'node:fs'; const F = 'C:/Users/NathL/riverview-city/city.js'; let s = fs.readFileSync('city-before-doors.js', 'utf8');
+const r = (a, b) => { const n = s.split(a).length - 1; if (n !== 1) throw Error(n + ' matches: ' + a.slice(0, 120)); s = s.replace(a, () => b); };
+r("const getOut = force => {\n  const V = me.car; if (!V) return true;", "const getOut = force => {\n  if (me.act) endAct(); const V = me.car; if (!V) return true;");
+r("function drive(dt) {", fs.readFileSync('parts/doors.js', 'utf8') + "function drive(dt) {");
+r("if (me.car) drive(dt); else walk(dt); wrecks(dt);", "if (me.act) act(dt); else if (me.car) drive(dt); else walk(dt); wrecks(dt);");
+r("T0 += dt; U.time.value = T0;", "T0 += dt; U.time.value = T0; moveDoors(dt);");
+r("const use = () => { // what E does here\n  if (me.car)", "const use = () => { // what E does here\n  if (me.act) return null; if (me.car)");
+r("f: () => getOut(), now: true }", "f: () => leaveCar(), now: true }");
+r("f: () => getIn(r), now: true }", "f: () => enterCar(r), now: true }");
+r("self.riverview = {", "self.riverview = { enterCar, leaveCar, doorOf, doors, seatOf,");
+r("const driveUI = () => { const on = !!me.car;", "const driveUI = () => { const on = !!me.car && !me.act;");
+r("gy: y0, sp: 0, all: 0, d0: boom } });", "gy: y0, sp: 0, all: 0, d0: boom } }); driveUI();");
+fs.writeFileSync(F, s);

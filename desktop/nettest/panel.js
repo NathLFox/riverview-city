@@ -1,0 +1,1 @@
+(async () => { const r = riverview, wait = ms => new Promise(f => setTimeout(f, ms)); r.net.name = 'Nath'; document.getElementById('bnet').click(); await wait(300); const box = document.getElementById('netbox'), h1 = box.innerText; await r.hostGame(); for (let i = 0; i < 80 && !r.net.code; i++) await wait(100); await wait(600); return { home: h1, hosting: box.innerText }; })()

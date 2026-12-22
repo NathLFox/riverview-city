@@ -1,0 +1,19 @@
+(()=>{const r=riverview,m=r.me,K=r.keys,R=r.RAG,out={};r.gl.render=()=>{};m.on=true;for(const k in K)K[k]=false;r.person(true);const H=new THREE.Vector3();
+const watch=(name,start)=>{let physF=0,f=0,bone=0,sink=0,inside=0,nan=0,bend=0,top=0,started=false;start();if(!m.rag){out[name]='no ragdoll';return}started=true;
+ while(m.rag&&f<1200){r.tick(1/60);f++;const P=m.rag?.p;if(!P)break;for(let i=0;i<P.length;i++){const p=P[i];if(!isFinite(p.x+p.y+p.z))nan++;const g=r.floorAt(p.x,p.z,p.y+.2);if(p.y-R.rad[i]<g-.06&&g>-1)sink++;for(const b of r.near(p.x,p.z))if(p.y>b.y0+.05&&p.y<b.y1-.05&&r.pushOut(b,p.x,p.z,.02))inside++;top=Math.max(top,p.y-m.y)}
+  if(m.rag.up===undefined){physF++;for(let k=0;k<28;k++){const [a,b,lo]=R.cons[k];bone=Math.max(bone,Math.abs(P[a].distanceTo(P[b])-lo)/lo)}}
+  for(const [a,k2,ft,sg] of [[9,11,13,1],[10,12,14,1]]){const ax=H.subVectors(P[ft],P[a]);const X=new THREE.Vector3().subVectors(P[10],P[9]);const fw=new THREE.Vector3().crossVectors(ax,X).normalize();const s=new THREE.Vector3().addVectors(P[a],P[ft]).multiplyScalar(.5).sub(P[k2]).negate().dot(fw);if(s<-.05)bend++}}
+ out[name]={secs:+(f/60).toFixed(2),tumbleSecs:+(physF/60).toFixed(2),endedStanding:!m.rag&&m.ground,boneStretchPct:+(bone*100).toFixed(1),sinkSamples:sink,insideSolidSamples:inside,kneeBackwards:bend,nan,peakHeight:+top.toFixed(2),at:[+m.x.toFixed(1),+m.z.toFixed(1)],standingClear:!r.near(m.x,m.z).some(b=>m.y<b.y1-.45&&m.y+1.75>b.y0&&r.pushOut(b,m.x,m.z,.3))}};
+const place=(x,z,face)=>Object.assign(m,{x,z,y:0,vx:0,vz:0,vy:0,fly:false,ground:true,cy:1.68,face,yaw:face+Math.PI});
+// bail out of a car at 30 and 60 mph on a straight road
+const drive=(mph)=>()=>{const P=r.parked.filter(p=>!p.gone&&p.k===0)[6];r.getIn({V:P,from:'parked'});const V=m.car;const sp=mph*.447;V.v.set(Math.cos(V.ry)*sp,0,-Math.sin(V.ry)*sp);V.f=sp;r.bail()};
+watch('bail30mph',drive(30));watch('bail60mph',drive(60));
+// a loose (crashing) car slides into you
+watch('hitByLooseCar',()=>{place(r.X(606),r.Z(428)+8.5,0);const V=r.makeRide(1,'#3a6ea5',m.x-2.75,m.z,0);V.p.set(m.x-2.75,r.SPEC[1].cg,m.z);V.v.set(14,0,0);V.f=14;r.letGo(V);r.tick(1/60);out.looseDebug=[!!m.rag]});
+// a traffic car at speed
+watch('hitByTraffic',()=>{let c=null;for(let t=0;t<600&&!c;t++){r.tick(1/30);c=r.cars.find(c=>c.k===0&&c.v>9&&!c.turn&&Math.abs(c.x)<700)}if(!c){return}const f=[Math.cos(c.ry),-Math.sin(c.ry)];place(c.x+f[0]*(c.len/2+.35),c.z+f[1]*(c.len/2+.35),0);let i=0;while(!m.rag&&i<120){r.tick(1/60);i++}out.trafficDebug=[i,+c.v.toFixed(1)]});
+// a long fall
+watch('fall12m',()=>{place(r.X(606),r.Z(428)+8.5,0);m.y=12;m.ground=false;let i=0;while(!m.rag&&i<300){r.tick(1/60);i++}});
+// a teleport mid-tumble
+{const s=drive(40);s();for(let i=0;i<30;i++)r.tick(1/60);r.ragEnd();r.tick(1/60);out.teleportMidway={ragGone:!m.rag,fin:[m.x,m.z,r.hero.position.x].every(isFinite)}}
+return JSON.stringify(out,null,1)})()

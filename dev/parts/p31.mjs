@@ -1,0 +1,12 @@
+import fs from 'node:fs'; const F = 'C:/Users/NathL/riverview-city/city.js'; let s = fs.readFileSync('city-before-rag.js', 'utf8');
+const r = (a, b) => { const n = s.split(a).length - 1; if (n !== 1) throw Error(n + ' matches: ' + a.slice(0, 120)); s = s.replace(a, () => b); };
+r("function drive(dt) {", fs.readFileSync('parts/ragdoll.js', 'utf8') + "function drive(dt) {");
+r("if (me.act) act(dt); else if (me.car) drive(dt);", "if (me.act) act(dt); else if (me.rag) ragdoll(dt); else if (me.car) drive(dt);");
+r("if (me.act) return null; if (me.car)", "if (me.act || me.rag) return null; if (me.car)");
+r("s: Math.abs(me.car.f) < 1.5 ? 'Get out' : '', f: () => leaveCar(), now: true }", "s: Math.abs(me.car.f) < 1.5 ? 'Get out' : 'Bail out', f: () => Math.abs(me.car.f) < 1.5 ? leaveCar() : bail(), now: true }");
+r("function walk(dt) {\n", "function walk(dt) {\n  if (!me.fly) { const k = struckBy(); if (k) return knocked(k); }\n");
+r("if (me.vy < -7) step(.5);", "if (me.vy < -7) step(.5); if (me.vy < -14 && !me.fly) me.ragNext = { v: [me.vx * .8, 0, me.vz * .8], topple: [Math.sin(me.face) * 2.5, Math.cos(me.face) * 2.5] }; /* a long drop: your legs give way */");
+r("cam.fov = lerp(cam.fov, fov, 1 - Math.exp(-dt * 7)); cam.updateProjectionMatrix(); }\n}", "cam.fov = lerp(cam.fov, fov, 1 - Math.exp(-dt * 7)); cam.updateProjectionMatrix(); }\n  if (me.ragNext) { const o = me.ragNext; me.ragNext = null; ragStart(o); }\n}");
+r("setTimeout(() => { getOut(true); f();", "setTimeout(() => { getOut(true); ragEnd(); f();");
+r("self.riverview = {", "self.riverview = { ragStart, ragEnd, struckBy, bail, RAG, heroJoints,");
+fs.writeFileSync(F, s);

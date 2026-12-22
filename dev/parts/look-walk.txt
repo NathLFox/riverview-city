@@ -1,0 +1,1 @@
+(()=>{const r=riverview,m=r.me,K=r.keys;r.time(13);Object.assign(m,{x:r.X(766),z:r.Z(427)+8.2,y:0,yaw:-1.42+Math.PI/2,pitch:-.12,vx:0,vz:0,vy:0,fly:false,cy:1.68,ground:true});r.person(true);m.zoom=4.2; K.KeyD=true;for(let i=0;i<40;i++)r.tick(1/60);return 'walk'})()

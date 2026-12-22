@@ -1,0 +1,44 @@
+{
+  "name": "riverview-city",
+  "productName": "Riverview City 1996",
+  "version": "1.0.0",
+  "description": "Riverview City 1996, a walkable 3D city",
+  "author": "Posh Monkey Studios",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "pack": "node build.mjs",
+    "start": "node build.mjs && electron .",
+    "dist": "node build.mjs && electron-builder --win portable dir"
+  },
+  "build": {
+    "appId": "com.poshmonkeystudios.riverview",
+    "productName": "Riverview City 1996",
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*",
+      "seed-edits.json",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        "portable",
+        "dir"
+      ]
+    },
+    "portable": {
+      "artifactName": "Riverview City 1996.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
+  }
+}

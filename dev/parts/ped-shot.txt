@@ -1,0 +1,7 @@
+(()=>{LIB
+mute();m.on=true;r.time(13);r.free();r.person(true);m.x=r.X(606);m.z=r.Z(428)+8.5;m.y=0;for(let i=0;i<60;i++)r.tick(1/60);
+const p=openPeds().sort((a,b)=>Math.hypot(a.x-m.x,a.z-m.z)-Math.hypot(b.x-m.x,b.z-m.z))[0],c=charge(p,4.2+SPEED*.05,SPEED);let n=0;while(!p.rag&&n++<90)r.tick(1/60);const ry=p.ry;
+self.pedNext=i=>{const w=[4,8,10,14,24,p.rag?0:0,0,0][i];mute();const adv=k=>{for(let j=0;j<k;j++){r.tick(1/60);if(m.car)m.car.v.multiplyScalar(.93)}};
+if(i<5)adv(w);else if(i===5){let k=0;while(p.rag&&p.rag.up===undefined&&k++<700)adv(1);adv(45)}else if(i===6)adv(35);else adv(110);
+const s=p.rag?(p.rag.up===undefined?'tumble':'getup '+p.rag.up.toFixed(2)):'up';const X=Math.cos(ry),Z=-Math.sin(ry);r.view(p.x+X*3,1.5,p.z+Z*3,p.x,(p.y||0)+.7,p.z);unmute();r.tick(1e-4);return s};
+self.pedSheet=()=>{const C=document.createElement('canvas');C.width=1920;C.height=1000;const x=C.getContext('2d'),I=[];for(let i=0;i<8;i++){I.push(pedNext(i));const e=r.gl.domElement,h=e.height,w=h*.96;x.drawImage(e,(e.width-w)/2,0,w,h,(i%4)*480,(i>>2)*500,480,500)}self.pedInfo=I.join(' | ');return C.toDataURL('image/jpeg',.85)};return 'hit after '+n})()

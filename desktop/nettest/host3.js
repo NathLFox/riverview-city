@@ -1,0 +1,1 @@
+(async () => { const r = riverview, wait = ms => new Promise(f => setTimeout(f, ms)); r.net.name = 'Hosty'; await r.hostGame(); const t0 = performance.now(); while (![...r.net.peers.values()].some(q => q.m)) { if (performance.now() - t0 > 45000) return { err: 'nobody joined' }; await wait(200); } await wait(14000); return { ok: true }; })()

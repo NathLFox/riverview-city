@@ -1,0 +1,9 @@
+import fs from 'node:fs'; let s=fs.readFileSync('shootrv.mjs','utf8');
+const blk=`  if (want.includes('drive')) {
+    const D = async (n, k, px, py, yawOff, h, third, hold, k2) => { await at(px, py, 8, 0, 0, h); await frames(3); await ev("(()=>{const r=riverview,m=r.me;r.person(" + third + ");const V=r.cars.filter(c=>c.k===" + k + "&&!c.turn).sort((a,b)=>Math.hypot(a.x-m.x,a.z-m.z)-Math.hypot(b.x-m.x,b.z-m.z))[0];r.getIn({V,from:'traffic'});" + (third ? "m.yaw=m.car.ry-Math.PI/2+" + yawOff + ";m.pitch=-.16;m.looked=1e9;" : "") + hold.map(q => "r.keys." + q + "=true").join(';') + "})()"); await frames(k2); await snap(n); await ev('for(const k in riverview.keys)riverview.keys[k]=false;riverview.me.looked=-9;riverview.getOut(true)'); };
+    await D('d1-chase', 0, 752, 427, 0, 15, true, ['KeyW'], 90); await D('d2-seat', 0, 606, 428, 0, 13, false, ['KeyW'], 60); await D('d3-bus', 2, 520, 428, .5, 12, true, ['KeyW'], 70); await D('d4-night', 0, 520, 428, 0, 20.5, true, ['KeyW'], 70); await D('d5-vanseat', 1, 985, 500, 0, 11, false, ['KeyW'], 40);
+    await ev("(()=>{const r=riverview,m=r.me,X=r.X,Z=r.Z;const P=r.parked.filter(p=>!p.gone&&!p.k&&Math.hypot(p.x-X(1096),p.z-Z(850))<120)[2];r.person(true);Object.assign(m,{x:P.x-Math.sin(P.ry)*1.6,z:P.z-Math.cos(P.ry)*1.6,y:0,cy:1.68,yaw:P.ry+1.2,pitch:-.15,vx:0,vz:0});r.time(14)})()"); await frames(40); await snap('d6-parked');
+    await cmd('Emulation.setDeviceMetricsOverride', { width: 390, height: 780, deviceScaleFactor: 2, mobile: true }); await ev("dispatchEvent(new Event('resize'));document.getElementById('touch').hidden=false;1"); await D('d7-phone', 0, 752, 427, 0, 15, true, [], 30); await cmd('Emulation.clearDeviceMetricsOverride'); await ev("dispatchEvent(new Event('resize'))");
+    console.log(await ev(fs.readFileSync('parts/drive.txt', 'utf8')));
+  }
+`; const a="  console.log(errs ?"; if(!s.includes("includes('drive')"))s=s.replace(a,()=>blk+a); fs.writeFileSync('shootrv.mjs',s);

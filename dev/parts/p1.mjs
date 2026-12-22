@@ -1,0 +1,4 @@
+import fs from 'node:fs'; import path from 'node:path'; const d=import.meta.dirname;
+const ed=(f,l)=>{f=path.join(d,f);let s=fs.readFileSync(f,'utf8');for(const [a,b] of l){const n=s.split(a).length-1;if(n!==1)throw Error(n+' matches: '+a);s=s.replace(a,()=>b)}fs.writeFileSync(f,s)};
+ed('life.js',[["  if (me.on) {\n    walk(dt);","  if (me.on && !shot) {\n    walk(dt);"],["x: X(752), y: 0, z: Z(427) + 8.6, vy: 0, yaw: -1.62, pitch: .07","x: X(766), y: 0, z: Z(427) + 8.2, vy: 0, yaw: -1.42, pitch: .05"],["safe: [X(752), Z(427) + 8.6]","safe: [X(766), Z(427) + 8.2]"],["r > 430 || r < lo","r > 360 || r < lo"],["farOff(c.x, c.z) > 480","farOff(c.x, c.z) > 420"],["drop(c, 200)","drop(c, 180)"]]);
+ed('make.mjs',[["hy = k => 60 + 90 *","hy = k => Math.min(1, Math.abs((k / n * 360 - 319.5 + 540) % 360 - 180) < 30 ? 0 : (Math.abs((k / n * 360 - 319.5 + 540) % 360 - 180) - 29) / 34) * (60 + 90 *"],["+ 20 * Math.sin(k * 1.7), pt","+ 20 * Math.sin(k * 1.7)), pt"]]);

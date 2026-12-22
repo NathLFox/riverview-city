@@ -1,0 +1,7 @@
+(()=>{const r=riverview,m=r.me,K=r.keys,R=r.RAG,res={log:[]};r.gl.render=()=>{};m.on=true;for(const k in K)K[k]=false;r.person(true);
+const place=(x,z,face)=>Object.assign(m,{x,z,y:0,vx:0,vz:0,vy:0,fly:false,ground:true,cy:1.68,face,yaw:face+Math.PI});
+place(r.X(606),r.Z(428)+8.5,0);const V=r.makeRide(1,'#3a6ea5',m.x-2.75,m.z,0);V.p.set(m.x-2.75,r.SPEC[1].cg,m.z);V.v.set(14,0,0);V.f=14;r.letGo(V);r.tick(1/60);let f=0;while(m.rag&&f<900){r.tick(1/60);f++}
+place(r.X(606),r.Z(428)+8.5,0);m.y=12;m.ground=false;let i=0;while(!m.rag&&i<300){r.tick(1/60);i++}res.started=i;f=0;
+while(m.rag&&f<900){const P=m.rag.p;if(m.rag.up===undefined){let st=0;for(let k=0;k<28;k++){const [a,b,lo]=R.cons[k];st=Math.max(st,Math.abs(P[a].distanceTo(P[b])-lo)/lo)}
+ if((st>.15||f%30===0)&&res.log.length<30){const c=r.cars.filter(c=>Math.hypot(c.x-P[0].x,c.z-P[0].z)<6).map(c=>'car k'+c.k+' v'+c.v.toFixed(1)+' d'+Math.hypot(c.x-P[0].x,c.z-P[0].z).toFixed(1));const l=r.loose.filter(c=>Math.hypot(c.x-P[0].x,c.z-P[0].z)<6).map(c=>'loose v'+c.v.length().toFixed(1));const s=r.near(P[0].x,P[0].z).filter(b=>Math.abs(b.x-P[0].x)<4&&Math.abs(b.z-P[0].z)<4).map(b=>'solid '+b.y1.toFixed(1)+(b.owner?' car':''));
+ res.log.push([f,+(st*100).toFixed(0),+P[0].x.toFixed(1),+P[0].y.toFixed(2),+P[0].z.toFixed(1),c.concat(l,s).join('|')])}}r.tick(1/60);f++}res.frames=f;return JSON.stringify(res)})()

@@ -1,0 +1,1 @@
+(()=>{const s=JSON.parse(localStorage.getItem('riverview-edits')||'{}');localStorage.setItem('riverview-edits',JSON.stringify({e:{'nonsense@1,2':{t:[1,2,3]},[riverview.ed.objs[50].id]:{t:['x',0,0,0,1,1,1]},[riverview.ed.objs[60].id]:{t:[1,0,0,0,-1,1,1]},'copy-a':{t:[0,0,0,0,1,1,1],src:'missing@0,0'},[riverview.ed.objs[70].id]:5},dirty:{}}));return 'set'})()

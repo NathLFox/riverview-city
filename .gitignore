@@ -1,0 +1,22 @@
+# installed or rebuilt
+node_modules/
+desktop/app/
+desktop/dist/
+.wrangler/
+# test output and browser profiles
+dev/rv/
+desktop/nettest/*.json
+desktop/nettest/*.png
+desktop/nettest/*.jpg
+# old local backups (git keeps the history now)
+dev/backups/*
+# ...except the ones the build starts from
+desktop/*-before-*
+!dev/backups/city-before-combat.js
+!dev/backups/index-before-combat.html
+# never upload
+.env*
+.dev.vars*
+*.pem
+*.key
+*.log

@@ -1,0 +1,7 @@
+import fs from 'node:fs'; let t = fs.readFileSync('parts/jam.txt', 'utf8'); const q = (a, b) => { const n = t.split(a).length - 1; if (n !== 1) throw Error(n + ' matches ' + a); t = t.replace(a, () => b); };
+q("let sd=7;", "let sd=SEED;const how=o=>(o.turn?(o.turn.back?'uturn':'junction'):Math.abs(o.o||0)>.3?'passing':o.back>0?'reversing':'lane')+(o.v<.2?'-still':'');const tally=(o,k)=>o[k]=(o[k]||0)+1;res.clipKinds={};res.offKinds={};");
+q("ov[a+'-'+b]=(ov[a+'-'+b]||0)+1}", "ov[a+'-'+b]=(ov[a+'-'+b]||0)+1;tally(res.clipKinds,[how(A),how(B)].sort().join(' + ')+(A.e===B.e?A.d===B.d?' same lane':' opposite':' other street'))}");
+q("if(!(r.at(A.x,A.z)&32))c.offRoad++", "if(!(r.at(A.x,A.z)&32)){c.offRoad++;tally(res.offKinds,how(A)+' k'+A.k+' '+[A.x/1.7+668|0,A.z/1.7+510|0]+' o'+(A.o||0).toFixed(1))}");
+q("return JSON.stringify(res,null,1)", "res.offKinds=Object.entries(res.offKinds).sort((a,b)=>b[1]-a[1]).slice(0,8).map(x=>x.join(' x'));res.clipKinds=Object.entries(res.clipKinds).sort((a,b)=>b[1]-a[1]).slice(0,10).map(x=>x.join(' x'));return JSON.stringify(res,null,1)");
+fs.writeFileSync('parts/jam-base.txt', t); for (const s of [7, 21, 99]) fs.writeFileSync(`parts/jam-${s}.txt`, t.replace('SEED', s));
+for (const s of [7, 21, 99]) for (const v of ['old', 'new']) fs.writeFileSync(`jam-${v}-${s}.mjs`, fs.readFileSync(`jam-${v}.mjs`, 'utf8').replace('parts/jam.txt', `parts/jam-${s}.txt`));

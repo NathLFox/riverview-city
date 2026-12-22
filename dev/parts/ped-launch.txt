@@ -1,0 +1,10 @@
+(()=>{LIB
+mute();m.on=true;r.time(13);m.x=r.X(606);m.z=r.Z(428)+8.5;m.y=0;for(let i=0;i<30;i++)r.tick(1/60);
+const out=[],by={};let n=0,launched=0;const t0=performance.now(),W=RAG.inv.map(v=>1/v),MW=W.reduce((a,b)=>a+b),cy=R=>R.p.reduce((a,q,i)=>a+q.y*W[i],0)/MW;
+for(let k=0;k<200&&performance.now()-t0<22000;k++){const L=openPeds(),p=L[Math.random()*L.length|0];if(!p){drop();m.x=r.X(400+Math.random()*500);m.z=r.Z(300+Math.random()*300);for(let i=0;i<5;i++)r.tick(1/60);continue}
+const sp=[6,9,13,20][k%4],c=charge(p,4.2+sp*.05,sp,(Math.random()-.5)*.6);let R=null,py=0,pv=0,top=0,ev=null,q0;
+for(let f=0;f<200;f++){q0=R&&R.p.map(q=>q.y);r.tick(1/60);if(k%2)c.v.multiplyScalar(.95);if(!p.rag){if(R)break;if(f>70)break;continue}if(R!==p.rag){R=p.rag;py=cy(R);n++;(by[sp]||=[0,0])[0]++;continue}if(R.up!==undefined)break;const y=cy(R),v=(y-py)*60;top=Math.max(top,y);
+if(v-pv>1&&v>3.6&&!ev){const b=r.boxOf(c),d=R.p.map((q,i)=>q.y-q0[i]),i=d.indexOf(Math.max(...d));ev={f,sp,dv:+(v-pv).toFixed(1),v:+v.toFixed(1),joint:i,from:+q0[i].toFixed(2),to:+R.p[i].y.toFixed(2),carTop:+(c.y+r.SPEC[c.k].h).toFixed(2),inCar:R.p.map((q,i)=>r.pushOut(b,q.x,q.z,0)?i:-1).filter(i=>i>=0).join(),solids:[...new Set(R.p.flatMap(q=>r.near(q.x,q.z).filter(b=>r.pushOut(b,q.x,q.z,.1)).map(b=>[b.y0,b.y1,b.w,b.d].map(v=>+v.toFixed(2)).join('/')+(b.prop?'prop':''))))].slice(0,3)}}
+py=y;pv=v}
+if(top>2){launched++;by[sp][1]++;if(out.length<12)out.push({top:+top.toFixed(1),...ev})}if(p.rag){p.rag=null;p.y=0}}
+unmute();return JSON.stringify({falls:n,over2m:launched,bySpeed:by})+'\n'+out.map(o=>JSON.stringify(o)).join('\n')})()

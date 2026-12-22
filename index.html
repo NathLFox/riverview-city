@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Riverview City 1996</title>
+<meta name="claude:search" content="Riverview City, a first-person 3D British city set in 1996 that you walk around in the browser, an open-world walking simulator built from a top-down map. Explore the City Centre, Old Town, docks, industrial estate, parks and suburbs along a winding river, with left-hand traffic, red buses, trains on viaducts, pedestrians and day and night. Includes a clickable map, a lift up Civic Tower, first or third person view, flying, cars, vans and buses you can steal and drive, supercars and hypercars, high-speed crashes, stunt ramps and jumps, and touch controls. Also has a world editor: a separate fly-around view where houses, walls, lamp posts, post boxes and other objects can be moved, turned, resized, copied or removed, with undo and saved changes.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,600&family=Barlow:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light;--blue:#17191d;--ink:#f3f1ea;--red:#c9222a;--plate:#17191d;--edge:#f3f1ea}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#7d8f9c;color:var(--ink);font:16px/1.5 Barlow,"Segoe UI",Arial,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:600 18px/1 "Barlow Condensed","Arial Narrow",Arial,sans-serif;min-height:44px;padding:0 18px;border:0;border-radius:6px;background:var(--blue);color:#fff;cursor:pointer}
+button:hover{background:#3a3e46}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+[hidden]{display:none!important}
+.plate{background:var(--plate);border-radius:10px;box-shadow:inset 0 0 0 4px var(--plate),inset 0 0 0 6px var(--edge),0 6px 24px #0008}
+#intro{position:fixed;left:max(16px,4vw);bottom:max(16px,4vh);width:min(440px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;padding:26px 28px 24px}
+h1{font-size:clamp(34px,6vw,50px);line-height:1.05;margin:0 0 8px;font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;font-weight:800;text-align:center}
+h1 i{display:flex;align-items:center;gap:12px;font-size:.62em}h1 i::before,h1 i::after{content:"";flex:1;height:4px;background:var(--red)}
+#sub{text-align:center;font:italic 600 19px/1.2 "Barlow Condensed","Arial Narrow",Arial,sans-serif}
+#intro p{margin:0 0 16px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:0 0 18px;font-size:15px}
+dt{font-weight:600;color:#fff}dd{color:#d2d0c8}dd{margin:0}
+#go{width:100%;min-height:52px;font-size:19px;background:var(--red)}#go:hover{background:#b5161e}#go:disabled{background:#767c88;cursor:wait}
+#clock{position:fixed;top:14px;right:14px;padding:10px 16px 8px;display:flex;gap:12px;align-items:center}
+#clock b{font:700 24px/1 "Barlow Condensed","Arial Narrow",Arial;font-variant-numeric:tabular-nums;min-width:56px}
+#time{width:130px;height:32px;accent-color:var(--red);margin:0}
+#tools{position:fixed;top:14px;left:14px;display:flex;gap:8px}
+#tools button{box-shadow:0 3px 12px #0005}
+#mini{position:fixed;right:14px;bottom:14px;width:168px;height:168px;padding:0;overflow:hidden;background:var(--plate);box-shadow:0 0 0 3px var(--plate),0 0 0 5px var(--edge),0 6px 24px #0008}
+#mini canvas{width:100%;height:100%;display:block}
+#toast{position:fixed;top:84px;left:50%;transform:translateX(-50%);padding:14px 30px 10px;font:700 30px/1.1 "Barlow Condensed","Arial Narrow",Arial;color:#fff;background:var(--blue);border-radius:8px;box-shadow:inset 0 0 0 3px var(--blue),inset 0 0 0 5px #fff,0 6px 24px #0006;opacity:0;transition:opacity .5s;pointer-events:none;text-align:center;max-width:calc(100% - 32px)}
+#toast.on{opacity:1}
+#hint{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);min-height:48px;box-shadow:0 4px 18px #0007}
+#speed{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);padding:10px 18px;font:600 17px/1 "Barlow Condensed","Arial Narrow",Arial;white-space:nowrap;pointer-events:none}#speed b{display:inline-block;min-width:38px;text-align:right;font-size:32px;font-variant-numeric:tabular-nums}
+#speed span{display:block;height:4px;margin-top:6px;border-radius:2px;background:#4a4d53;overflow:hidden}#speed i{display:block;height:100%;width:100%;background:#f3f1ea}
+#hurt{position:fixed;inset:0;opacity:0;pointer-events:none;transition:opacity .25s;background:radial-gradient(ellipse at center,transparent 45%,#a8101899)}.editing #hurt{display:none}
+#lockon{position:fixed;left:-9px;top:-12px;width:18px;height:12px;background:#fff;clip-path:polygon(0 0,100% 0,50% 100%);pointer-events:none}#lockon.foe{background:#ff3b30}#lockon.tell{background:#ffc21a;width:32px;height:21px;left:-16px;top:-21px}#lockon.wall{background:#e9ecef;clip-path:none;width:22px;height:8px;left:-11px;top:-8px}
+#dot{position:fixed;left:50%;top:50%;width:5px;height:5px;margin:-2px;border-radius:50%;background:#fff;box-shadow:0 0 3px #000;pointer-events:none}
+#fade{position:fixed;inset:0;background:#0d1b33;opacity:0;transition:opacity .35s;pointer-events:none}#fade.on{opacity:1}
+#map{position:fixed;inset:0;background:#0d1b33cc;display:grid;place-items:center;padding:16px}
+#mapbox{position:relative;width:min(94vw,calc((100vh - 110px)*1.309),1180px);aspect-ratio:1335/1020;overflow:hidden}
+#mapbox canvas{width:100%;height:100%;display:block;border-radius:10px}
+#mapbox button{position:absolute;transform:translate(-50%,-50%);padding:0 10px;font-size:17px;min-height:34px;box-shadow:0 2px 8px #0006;white-space:nowrap}
+#mapbar{display:flex;gap:14px;align-items:center;justify-content:center;color:#fff;margin-top:10px;flex-wrap:wrap}
+#stick{position:fixed;left:26px;bottom:34px;width:120px;height:120px;border-radius:50%;background:#fff5;border:3px solid #fff;pointer-events:none}
+#stick i{position:absolute;left:34px;top:34px;width:46px;height:46px;border-radius:50%;background:#fff}
+#jump,#bpunch,#block{position:fixed;right:24px;bottom:204px;border-radius:50%;width:72px;height:72px;padding:4px 0 0;touch-action:none}#bpunch{right:106px}#block{bottom:286px;line-height:1.05}#block[aria-pressed=true]{background:#ffc21a;color:#17191d}.driving #bpunch,.driving #block{display:none}
+#edview{position:fixed;inset:0;touch-action:none}
+#edbar{position:fixed;top:14px;left:14px;display:flex;flex-wrap:wrap;gap:8px;max-width:calc(100% - 290px)}#edbar>button,#edbar .set{box-shadow:0 3px 12px #0005}#edbar .set{display:flex;border-radius:6px;overflow:hidden}#edbar .set button{border-radius:0}
+#edbar button[aria-pressed=true]{background:#ffc21a;color:#17191d}#edbar button:disabled{color:#8d9098;cursor:default}#edbar #eddone{background:var(--red)}#edbar #eddone:hover{background:#b5161e}
+#edside{position:fixed;top:80px;right:14px;width:262px;max-height:calc(100% - 100px);overflow:auto;padding:20px;font-size:15px;line-height:1.4}#edside h2{font:700 25px/1.1 "Barlow Condensed","Arial Narrow",Arial;margin:0}#edside p{margin:2px 0 12px;color:#d2d0c8}#edside #edsave{margin:12px 0 0;font-size:14px}
+#ednum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px;margin-bottom:14px}#ednum b{grid-column:1/-1;font-weight:600;margin-top:6px}#ednum label{font-size:13px;color:#d2d0c8}#ednum input{width:100%;height:38px;font:600 16px Barlow,Arial;color:#fff;background:#2b2e35;border:1px solid #50545d;border-radius:5px;padding:0 4px 0 7px;appearance:textfield;-moz-appearance:textfield}#ednum input::-webkit-inner-spin-button{display:none}#ednum input:disabled{opacity:.4}
+#edacts{display:grid;grid-template-columns:1fr 1fr;gap:8px}#edside button{padding:0 8px;background:#33373f}#edside button:hover{background:#474c56}#edside #eddel{background:var(--red)}#edme{width:100%}
+#edlist{display:grid;gap:6px;margin:8px 0 12px}#edlist div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}#edlist button{font-size:16px;text-align:left}
+#edhelp{position:fixed;left:14px;bottom:14px;max-width:calc(100% - 300px);padding:14px 20px;font-size:14px;line-height:1.55;pointer-events:none}#edhelp b{color:#ffc21a;font-weight:600}
+#edtip{position:fixed;left:0;top:0;padding:6px 10px;border-radius:6px;background:#17191d;color:#fff;font:700 20px/1 "Barlow Condensed","Arial Narrow",Arial;pointer-events:none;white-space:nowrap}
+.editing #toast{top:auto;bottom:120px}#edsel{display:flex;flex-direction:column}#edsel[hidden]{display:none}
+@media(max-width:760px),(max-height:560px){#edhelp{display:none}}@media(max-width:760px){#edbar{top:78px;max-width:calc(100% - 28px)}#edbar button{padding:0 12px}#edside{top:auto;bottom:10px;right:10px;left:10px;width:auto;max-height:38%}.editing #toast{bottom:42%}#edacts{order:-1;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:12px}#edname,#edkind{order:-2}}
+@media(min-width:641px){.third #hint{bottom:20px}.driving #hint{bottom:92px}}
+@media(max-width:640px){#tools{top:78px}#toast{top:136px}#mini{width:112px;height:112px}#jump,#bpunch{bottom:146px}#block{bottom:228px}#time{width:84px}#clock{padding-inline:12px;gap:8px}#tools{gap:6px}#tools button{padding-inline:8px}#mapbox button{font-size:12px;padding-inline:5px;min-height:28px}#toast{font-size:19px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<canvas id="view" aria-label="3D view of Riverview City"></canvas>
+<main id="intro" class="plate">
+<h1>RIVERVIEW<i>CITY</i></h1>
+<p id="sub">A great British city • 1996</p>
+<p>Follow the river from the docks to the suburbs. Take the lift up Civic Tower for the view, or catch the metro across town.</p>
+<dl id="keys"><dt>W A S D</dt><dd>Walk</dd><dt>Mouse</dt><dd>Look around</dd><dt>Shift, Space</dt><dd>Run, jump (dodge in a fight)</dd><dt>E</dt><dd>Steal a car, get out, use the lift</dd><dt>In a car</dt><dd>W A S D drive, Space handbrake, H horn</dd><dt>Click</dt><dd>Punch, three in a row for a combo</dd><dt>Right click</dt><dd>Hold to lock on to someone</dd><dt>M</dt><dd>Map, with quick travel</dd><dt>V</dt><dd>Third person, scroll to zoom</dd><dt>F, B</dt><dd>Fly, edit the world</dd><dt>[ and ]</dt><dd>Change the time of day</dd></dl>
+<button id="go" disabled>Building the city…</button>
+</main>
+<div id="hurt"></div><i id="lockon" hidden></i>
+<div id="hud" hidden>
+<div id="dot"></div>
+<div id="tools"><button id="bmap">Map</button><button id="bview">Third person</button><button id="bfly" aria-pressed="false">Fly</button><button id="bsnd" aria-pressed="true">Sound on</button><button id="bed">Edit world</button></div>
+<button id="mini" aria-label="Open the map"><canvas id="mc" width="336" height="336"></canvas></button>
+<div id="speed" class="plate" hidden><b id="mph">0</b> mph<span><i id="hp"></i></span></div>
+<button id="hint" hidden></button>
+<div id="touch" hidden><div id="stick"><i id="nub"></i></div><button id="jump">Jump</button><button id="bpunch">Punch</button><button id="block" aria-pressed="false">Lock on</button></div>
+</div>
+<label id="clock" class="plate"><b id="ct">15:24</b><input id="time" type="range" min="0" max="24" step="0.05" value="15.4" aria-label="Time of day"></label>
+<div id="edview" hidden></div>
+<div id="edbar" hidden><div class="set" role="group" aria-label="Tool"><button id="edmove" aria-pressed="true">Move and turn</button><button id="edsize" aria-pressed="false">Resize</button></div><button id="edundo">Undo</button><button id="edredo">Redo</button><button id="edsnap" aria-pressed="true">Snap</button><button id="edfreeze" aria-pressed="false">Freeze traffic</button><button id="eddone">Back to the city</button></div>
+<aside id="edside" class="plate" aria-label="Editor" hidden>
+<div id="edsel" hidden><h2 id="edname"></h2><p id="edkind"></p>
+<div id="ednum"><b>Size in metres</b><label>Width<input id="edfw" type="number" step="any"></label><label>Height<input id="edfh" type="number" step="any"></label><label>Depth<input id="edfd" type="number" step="any"></label><b>Moved by, in metres</b><label>East<input id="edfx" type="number" step="any"></label><label>Up<input id="edfy" type="number" step="any"></label><label>South<input id="edfz" type="number" step="any"></label><b>Turned by, in degrees</b><input id="edfr" type="number" step="any" aria-label="Turned by, in degrees"></div>
+<div id="edacts"><button id="eddup">Duplicate</button><button id="edfind">Fly to it</button><button id="edground">Put on ground</button><button id="eddel">Delete</button><button id="edreset">Put back</button></div></div>
+<div id="ednone"><h2 id="edcount">Your changes</h2><p id="edempty">Nothing changed yet. Click a house, a wall, a lamp post or anything else to pick it up.</p><div id="edlist"></div><button id="edme">Fly to my character</button></div>
+<p id="edsave"></p></aside>
+<div id="edhelp" class="plate" hidden><b>W A S D</b> fly, <b>Q E</b> down and up, <b>Shift</b> faster, <b>drag</b> to look round, <b>scroll</b> to zoom<br><b>Click</b> to select, <b>Shift click</b> for several, <b>1</b> move, <b>2</b> resize, <b>F</b> fly to it, <b>Ctrl D</b> duplicate, <b>Ctrl Z</b> undo</div>
+<div id="edtip" hidden></div>
+<div id="toast" role="status"></div>
+<div id="map" hidden><div><div id="mapbox"><canvas id="bigc" width="1000" height="1000"></canvas></div><div id="mapbar"><span>Pick a place to go straight there.</span><button id="mapx">Close map</button></div></div></div>
+<div id="fade"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script src="map.js"></script>
+<script src="graph.js"></script>
+<script src="editor.js"></script>
+<script src="city.js"></script>
+</body></html>

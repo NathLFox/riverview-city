@@ -1,0 +1,7 @@
+// After host7/guest7: do both games agree on jackets and cars? node desktop/nettest/compare7.mjs
+import fs from 'node:fs'; const D = import.meta.dirname, rd = n => { const j = JSON.parse(fs.readFileSync(D + '/' + n + '.json', 'utf8')); return j; }, h0 = rd('host7'), g0 = rd('guest7'), h = h0.script, g = g0.script;
+for (const [n, j] of [['host7', h0], ['guest7', g0]]) { const { script, ...r } = j; console.log(n, JSON.stringify(r).slice(0, 300), script?.err || ''); if (script?.pic) fs.writeFileSync(D + '/' + n + '-pic.jpg', Buffer.from(script.pic.split(',')[1], 'base64')); }
+const H = h.look, G = g.look, gh = Object.values(H.others)[0], hg = G.others.host, seen = new Map(H.near.map(a => [a[0], a]));
+console.log({ hostCol: H.col, guestSeesHost: hg.col, guestCol: G.col, hostSeesGuest: gh.col, hostJacketSame: H.me === hg.look, guestJacketSame: G.me === gh.look, differFromEachOther: H.me !== G.me, redAgainAfterLeaving: g.after === g.before, guestLeft: h.afterLeft === 0 });
+const both = G.near.filter(a => seen.has(a[0])), gaps = both.map(a => { const b = seen.get(a[0]); return Math.hypot(a[3] - b[3], a[4] - b[4]); }).sort((a, b) => a - b);
+console.log({ cars: [H.fleet.length, G.fleet.length], fleetDiffers: H.fleet.filter((c, i) => c !== G.fleet[i]).length, seenByBoth: both.length, supercarsAmongThem: both.filter(a => a[1] > 2).length, medianGapMetres: gaps[gaps.length >> 1], shotsApartMs: g.at - h.at });

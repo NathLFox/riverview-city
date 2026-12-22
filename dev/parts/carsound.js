@@ -1,0 +1,9 @@
+let motor; // engine note and tyre squeal
+const engine = (v, gas, slip) => {
+  if (!ac) return; const t = ac.currentTime;
+  if (!motor) { if (!v && !gas) return; const o = ac.createOscillator(), o2 = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(), s = ac.createBufferSource(), sf = ac.createBiquadFilter(), sg = ac.createGain(); o.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; g.gain.value = sg.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g).connect(out); s.buffer = hush; s.loop = true; sf.type = 'bandpass'; sf.frequency.value = 1500; sf.Q.value = 5; s.connect(sf).connect(sg).connect(out); o.start(); o2.start(); s.start(); motor = { o, o2, f, g, sg }; }
+  const on = !!me.car, k = me.car?.k || 0, rev = .25 + .75 * (v % 7.5) / 7.5 * (v > 7.5 ? .7 : 1) + (v > 7.5 ? .2 : 0), hz = (k === 2 ? 30 : k ? 38 : 44) * (1 + rev * 1.5);
+  motor.o.frequency.setTargetAtTime(hz, t, .07); motor.o2.frequency.setTargetAtTime(hz / 2, t, .07); motor.f.frequency.setTargetAtTime(240 + gas * 420 + v * 14, t, .08); motor.g.gain.setTargetAtTime(on ? .07 + gas * .06 : 0, t, .08); motor.sg.gain.setTargetAtTime(on && slip > 2.2 ? Math.min(2.2, slip * .3) : 0, t, .05);
+};
+const thud = v => { if (!ac) return; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime; s.buffer = hush; f.type = 'lowpass'; f.frequency.value = 900; g.gain.setValueAtTime(2 + v * 5, t); g.gain.exponentialRampToValueAtTime(.001, t + .35); s.connect(f).connect(g).connect(out); s.start(t, 1 + Math.random()); s.stop(t + .36); };
+const alarm = () => { if (!ac) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = 'square'; g.gain.value = 0; for (let i = 0; i < 14; i++) { o.frequency.setValueAtTime(i % 2 ? 640 : 860, t + i * .4); g.gain.setValueAtTime(.035, t + i * .4); g.gain.setValueAtTime(0, t + i * .4 + .3); } o.connect(g).connect(out); o.start(t); o.stop(t + 5.7); };

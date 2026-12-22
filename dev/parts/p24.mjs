@@ -1,0 +1,11 @@
+import fs from 'node:fs';
+const ed = (f, l) => { let s = fs.readFileSync(f, 'utf8'); for (const [a, b] of l) { const n = s.split(a).length - 1; if (n !== 1) throw Error(f + ' ' + n + ' matches: ' + a); s = s.replace(a, () => b); } fs.writeFileSync(f, s); };
+ed('parts/drivers.js', [["for (const q of nb) if ([-nose", "for (const q of nb) if (!q.person && [-nose"]]);
+ed('parts/stand.txt', [["const side=new Map();for(", "const side=new Map(),was=new Set(r.cars.filter(c=>Math.hypot(c.x-q[0],c.z-q[1])<16));let hit=0;for("], ["if(p)min=", "if(Math.hypot(c.x-q[0],c.z-q[1])>20)was.delete(c);if(p&&!was.has(c))min="], ["n<2;n++", "n<4;n++"]]);
+// a look at it: a wreck in the road with someone coming round, from above
+let s = fs.readFileSync('shootrv.mjs', 'utf8'); if (!s.includes("'aishots'")) s = s.replace("  if (want.includes('supers')) {", () => `  if (want.includes('aishots')) {
+    const run = (cls, stop) => "(()=>{const r=riverview,m=r.me,{G}=r,g=r.gl.render;r.gl.render=()=>{};r.time(13);Object.assign(m,{x:r.X(606)-3,z:r.Z(428)+9,y:0});for(let i=0;i<30;i++)r.tick(1/30);const es=G.edges.filter(e=>e.c===" + cls + "&&e.len>90&&Math.hypot(e.p[e.p.length>>1][0]-m.x,e.p[e.p.length>>1][1]-m.z)<260);let got=null;for(const e of es.slice(0,6)){const q=G.lane(e,0,e.len*.5,[0,3,2.5,1.75][" + cls + "]),V=r.makeRide(0,'#c3121c',q[0],q[1],Math.atan2(-q[3],q[2])+.35);r.upright(V,q[0],q[1]);r.letGo(V);for(let i=0;i<30*70&&!got;i++){r.tick(1/30);const c=r.cars.find(c=>c.e===e&&" + stop + "&&Math.hypot(c.x-q[0],c.z-q[1])<8);if(c)got=[q,c]}if(got)break}r.gl.render=g;if(!got)return 'none';const [q]=got;r.view(q[0]-q[2]*15+q[3]*5,9,q[1]-q[3]*15-q[2]*5,q[0]+q[2]*2,0,q[1]+q[3]*2);return 'got'})()";
+    console.log(await ev(run(2, 'Math.abs(c.o)>1.6'))); await frames(2); await snap('a1-round'); await ev('riverview.free()');
+    console.log(await ev("(()=>{const r=riverview,g=r.gl.render;r.gl.render=()=>{};let p=null;for(let i=0;i<30*120&&!p;i++){r.tick(1/30);p=r.peds.find(p=>p.zebra&&p.cross&&r.cars.some(c=>c.e===p.e&&c.v<.5&&Math.hypot(c.x-p.x,c.z-p.z)<12))}r.gl.render=g;if(!p)return 'none';r.view(p.x+9,5,p.z+9,p.x,.5,p.z);return 'zebra'})()")); await frames(2); await snap('a2-zebra'); await ev('riverview.free()');
+  }
+` + "  if (want.includes('supers')) {"); fs.writeFileSync('shootrv.mjs', s);

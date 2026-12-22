@@ -1,0 +1,9 @@
+(()=>{const r=riverview,m=r.me,K=r.keys,V=new THREE.Vector3(),out={};r.gl.render=()=>{};r.person(true);
+const sole=i=>{r.legs[i].knee.updateWorldMatrix(true,false);return V.set(0,-.44,.05).applyMatrix4(r.legs[i].knee.matrixWorld).clone()};
+const run=(name,set,secs)=>{for(const k in K)K[k]=false;set();let prev=[null,null],slip=[],hmin=9,hmax=-9,vs=[],steps=0,ph0=m.gait?.ph??0,lift=0;
+for(let f=0;f<secs*60;f++){r.tick(1/60);if(f<60)continue;const G=m.gait;vs.push(Math.hypot(m.vx,m.vz));for(const i of [0,1]){const p=sole(i);if(G.legs[i].down&&prev[i]){slip.push(Math.hypot(p.x-prev[i].x,p.z-prev[i].z)*60);hmin=Math.min(hmin,p.y-m.y);hmax=Math.max(hmax,p.y-m.y)}else if(!G.legs[i].down)lift=Math.max(lift,p.y-m.y);prev[i]=G.legs[i].down?p:null}}
+slip.sort((a,b)=>a-b);const v=vs.reduce((a,b)=>a+b,0)/vs.length;out[name]={speed:+v.toFixed(2),cadenceSpm:Math.round(m.gait.F*120),strideM:+(v/m.gait.F).toFixed(2),n:slip.length,footSlipMedian:+(slip[slip.length>>1]||0).toFixed(3),footSlip95:+(slip[(slip.length*.95)|0]||0).toFixed(3),ground:m.ground,third:m.third,plantedFootHeight:[+hmin.toFixed(3),+hmax.toFixed(3)],swingLift:+lift.toFixed(2),blend:+m.gait.r.toFixed(2)}};
+Object.assign(m,{x:r.X(766),z:r.Z(427)+8.2,y:0,yaw:-1.42,pitch:0,vx:0,vz:0,vy:0,fly:false,cy:1.68,ground:true});
+run('walk',()=>{K.KeyW=true},5);run('run',()=>{K.KeyW=true;K.ShiftLeft=true},5);run('walkBack',()=>{K.KeyS=true},3);run('strafe',()=>{K.KeyD=true},3);run('stand',()=>{},2);
+const t=[];for(const k in K)K[k]=false;K.KeyW=true;K.ShiftLeft=true;for(let f=0;f<90;f++){r.tick(1/60);if(f%15==14)t.push(Math.hypot(m.vx,m.vz).toFixed(1))}out.runFromStill=t.join(' ');K.ShiftLeft=false;K.KeyW=false;const t2=[];for(let f=0;f<60;f++){r.tick(1/60);if(f%10==9)t2.push(Math.hypot(m.vx,m.vz).toFixed(1))}out.stopFromRun=t2.join(' ');
+return JSON.stringify(out,null,1)})()

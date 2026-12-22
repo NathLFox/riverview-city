@@ -1,0 +1,10 @@
+(()=>{const r=riverview,{X,Z,me:m}=r,res={};
+const real=r.gl.render;r.gl.render=()=>{};const press=c=>dispatchEvent(new KeyboardEvent('keydown',{code:c}));
+press('KeyV');res.vKey=m.third;
+const place=(px,py,dz,yaw,y=0,fly=false)=>Object.assign(m,{x:X(px),z:Z(py)+dz,y,yaw,pitch:0,vx:0,vz:0,vy:0,fly,cy:y+1.68});
+// same walk in both views must end in the same place
+const walk=t=>{r.person(t);place(443,320,0,0);r.keys.KeyW=true;for(let i=0;i<400;i++)r.tick(1/60);r.keys.KeyW=false;return [m.x.toFixed(1),m.z.toFixed(1)]+''};r.cars.forEach(c=>0);
+res.walkFirst=walk(false);res.walkThird=walk(true);
+let inside=0,n=0,low=0,hidden=0,back=0,fr=0;for(const [a,b] of [[606,428],[985,500],[1096,850],[200,825],[766,427],[113,250],[520,428],[1150,190]]){place(a,b,8.4,Math.random()*6);for(let i=0;i<1500;i++){if(i%90===0){for(const k of ['KeyW','KeyA','KeyS','KeyD','ShiftLeft'])r.keys[k]=Math.random()<.5}m.yaw+=Math.sin(i*.02)*.03;m.pitch=Math.sin(i*.013)*.8;r.tick(1/60);const p=r.cam.position;n++;if(m.boom>.2&&r.camBlocked(p.x,p.y,p.z)&&p.y>.3)inside++;if(p.y<.25&&m.y>-1)low++;if(!r.hero.visible)hidden++;const v=Math.hypot(m.vx,m.vz);if(v>2){fr++;const d=Math.atan2(m.vx,m.vz)-m.face;if(Math.abs(Math.atan2(Math.sin(d),Math.cos(d)))>1.6)back++}}}
+for(const k in r.keys)r.keys[k]=false;res.camera={frames:n,insideWallPct:+(inside/n*100).toFixed(2),belowGround:low,tooCloseToShowPct:+(hidden/n*100).toFixed(1),facingAwayPct:+(back/fr*100).toFixed(1)};
+press('KeyV');r.tick(1/60);res.backToFirst=!m.third&&!r.hero.visible&&Math.hypot(r.cam.position.x-m.x,r.cam.position.z-m.z)<.01;r.gl.render=real;return JSON.stringify(res)})()

@@ -1,0 +1,3 @@
+(async () => { const r = riverview, wait = ms => new Promise(f => setTimeout(f, ms)); r.net.name = 'Guesty'; const t0 = performance.now(); while (!r.net.guest) { if (!r.net.role) r.joinGame('127.0.0.1'); if (performance.now() - t0 > 40000) return { err: 'no join' }; await wait(600); }
+  await wait(2500); const h = r.mates.find(m => m.id === 'host'); r.me.x = h.x - 6; r.me.z = h.z + 1; r.me.yaw = Math.atan2(-(h.x - r.me.x), -(h.z - r.me.z)); r.me.pitch = -.05; await wait(3000);
+  document.getElementById('bnet').click(); await wait(800); return { host: [h.x, h.z], me: [r.me.x, r.me.z], pedsNear: r.peds.filter(p => Math.hypot(p.x - r.me.x, p.z - r.me.z) < 60).length }; })()

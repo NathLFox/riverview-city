@@ -1,0 +1,31 @@
+import { spawn } from 'node:child_process'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+const root = 'C:/Users/NathL/larkhaven-city', out = import.meta.dirname, port = 9333;
+const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : path.basename(q.url)); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': f.endsWith('js') ? 'text/javascript' : 'text/html' }); r.end(fs.readFileSync(f)); }).listen(8123);
+const edge = spawn('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + path.join(out, 'prof' + Date.now()), '--window-size=1280,760', '--enable-unsafe-swiftshader', 'about:blank']);
+const sleep = ms => new Promise(r => setTimeout(r, ms)); let tabs;
+for (let i = 0; i < 60 && !tabs; i++) { try { tabs = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter(t => t.type === 'page'); } catch { await sleep(200); } }
+const ws = new WebSocket(tabs[0].webSocketDebuggerUrl); await new Promise(r => ws.onopen = r); let id = 0; const wait = {};
+ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) wait[d.id]?.(d.result ?? d); else if (d.method === 'Runtime.exceptionThrown') console.log('EXC', d.params.exceptionDetails.exception?.description); else if (d.method === 'Runtime.consoleAPICalled' && d.params.type !== 'log') console.log(d.params.type, d.params.args.map(a => a.value ?? a.description).join(' ').slice(0, 1500)); };
+const cmd = (method, params = {}) => new Promise(r => { wait[++id] = r; ws.send(JSON.stringify({ id, method, params })); });
+const ev = async e => { const r = await cmd('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) console.log('EVAL', r.exceptionDetails.exception?.description); return r.result?.value; };
+const snap = async n => { const r = await cmd('Page.captureScreenshot', { format: 'jpeg', quality: 80 }); fs.writeFileSync(path.join(out, n + '.jpg'), Buffer.from(r.data, 'base64')); };
+const frames = n => ev(`new Promise(r=>{let k=${n};const f=()=>--k?requestAnimationFrame(f):r(1);f()})`);
+try {
+  await cmd('Runtime.enable'); await cmd('Page.enable'); await cmd('Page.navigate', { url: 'http://localhost:8123/' });
+  for (let i = 0; i < 100 && !await ev('!!self.larkhaven'); i++) await sleep(200);
+  await frames(20); await snap('0-intro');
+  console.log(await ev(`(()=>{const g=larkhaven.gl,c=g.getContext(),e=c.getExtension('WEBGL_debug_renderer_info');return JSON.stringify({gpu:c.getParameter(e.UNMASKED_RENDERER_WEBGL),calls:g.info.render.calls,tris:g.info.render.triangles,btn:document.getElementById('go').textContent})})()`));
+  console.log('ms/frame', await ev(`new Promise(r=>{let n=0,t=performance.now();const f=()=>++n<60?requestAnimationFrame(f):r((performance.now()-t)/60);f()})`));
+  await ev('larkhaven.start()');
+  const at = (x, y, z, yaw, p, h) => ev(`Object.assign(larkhaven.me,{x:${x},y:${y},z:${z},yaw:${yaw},pitch:${p},cy:${y}+1.68,vx:0,vz:0,vy:0});larkhaven.time(${h})`);
+  for (const [n, ...a] of [['1-spawn', 49, .15, 334, .13, .1, 17.5], ['2-downtown', 44.5, .15, 58, .3, .25, 13], ['3-lantern', 117.5, .15, -62, .12, .15, 21], ['4-terrace', -206, .15, -243, -1.2, .05, 19.5], ['5-park', -180, .15, 160, .2, .05, 16.5], ['6-deck', 0, 178, 11.6, 3.3, -.35, 17.6], ['7-market', 144, .15, 98, .1, .05, 11], ['8-pier', 36, .15, 420, 3.14, .2, 20], ['9-bridge', 352, .4, 36, -1.57, .12, 8], ['10-clock', -140, .15, -45, .1, .35, 15]]) { await at(...a); await frames(25); await snap(n); }
+  await at(36,.15,478,3.14,0,19.2); await ev('larkhaven.use()'); await ev("new Promise(r=>{const f=()=>document.getElementById('fade').classList.contains('on')?requestAnimationFrame(f):r(1);f()})"); await ev("for(let i=0;i<1500;i++){larkhaven.me.yaw=0;larkhaven.tick(1/30)}larkhaven.time(19.2)"); await frames(5); await snap('11-ride'); console.log('ride', await ev('larkhaven.me.ride+" y="+larkhaven.me.y.toFixed(1)')); await ev('larkhaven.use()'); await ev("new Promise(r=>{const f=()=>document.getElementById('fade').classList.contains('on')?requestAnimationFrame(f):r(1);f()})");
+  await ev("document.getElementById('bmap').click()"); await frames(3); await snap('12-map'); await ev("[...document.querySelectorAll('#mapbox button')][3].click()"); await ev("new Promise(r=>{const f=()=>document.getElementById('fade').classList.contains('on')?requestAnimationFrame(f):r(1);f()})"); console.log('travel', await ev('[larkhaven.me.x,larkhaven.me.z]+""'));
+  await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:780,deviceScaleFactor:2,mobile:true}); await ev("dispatchEvent(new Event('resize'));document.getElementById('touch').hidden=false;1"); await frames(20); await snap('13-phone'); await ev("document.getElementById('hud').hidden=true;document.getElementById('intro').hidden=false;1"); await frames(3); await snap('14-phone-intro'); console.log('overflow', await ev('document.documentElement.scrollWidth'));
+  // behaviour checks: simulate 4 minutes of traffic, then walk and lift
+  console.log(await ev(`(()=>{const L=larkhaven,m=L.me;Object.assign(m,{x:49,y:.15,z:334,yaw:0,pitch:0,vx:0,vz:0});L.gl.render=()=>{};let overlap=0,still=0;const was=L.cars.map(c=>[c.x,c.z]),trav=L.cars.map(()=>0);for(let i=0;i<7200;i++){L.tick(1/30);L.cars.forEach((c,k)=>{trav[k]+=Math.hypot(c.x-was[k][0],c.z-was[k][1]);was[k]=[c.x,c.z]});if(i%30==0)for(let a=0;a<L.cars.length;a++)for(let b=a+1;b<L.cars.length;b++)if(Math.hypot(L.cars[a].x-L.cars[b].x,L.cars[a].z-L.cars[b].z)<2)overlap++}
+  const r={overlap,minTravel:Math.min(...trav)|0,avg:trav.reduce((a,b)=>a+b)/trav.length|0,nan:L.peds.filter(p=>!(Math.abs(p.x)<400)).length};
+  const sim=(k,n)=>{L.keys[k]=true;for(let i=0;i<n;i++)L.tick(1/60);L.keys[k]=false;return [m.x,m.y,m.z].map(v=>+v.toFixed(2))};
+  Object.assign(m,{x:0,y:.15,z:24,yaw:0});r.towerWall=sim('KeyW',240);Object.assign(m,{x:0,y:178,z:9,yaw:Math.PI});r.deckRail=sim('KeyW',240);Object.assign(m,{x:100,y:.15,z:340,yaw:Math.PI});r.seaRail=sim('KeyW',240);Object.assign(m,{x:350,y:.2,z:36,yaw:-Math.PI/2});r.bridge=sim('KeyW',3000);return JSON.stringify(r)})()`));
+} finally { await cmd('Browser.close'); edge.kill(); srv.close(); }
+process.exit(0);

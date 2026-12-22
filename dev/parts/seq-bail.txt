@@ -1,0 +1,4 @@
+(async()=>{const r=riverview,m=r.me,w=t=>new Promise(f=>setTimeout(f,t)),key=(c,d)=>dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{code:c})),L=window.__log=[];m.on=true;r.time(13);if(!m.third)r.person(true);
+const P=r.parked.filter(p=>!p.gone&&p.k===0)[6];r.getIn({V:P,from:'parked'});const V=m.car;const sp=17;V.v.set(Math.cos(V.ry)*sp,0,-Math.sin(V.ry)*sp);V.f=sp;m.yaw=V.ry-Math.PI/2+.5;m.pitch=-.2;m.zoom=4;
+await w(150);key('KeyE',1);key('KeyE',0);const t0=performance.now();const spy=()=>{const R=m.rag;L.push([((performance.now()-t0)/1000).toFixed(1),R?(R.up===undefined?'tumble':'getup'):'none',R?+R.p[0].y.toFixed(2):null,r.hero.visible?1:0]);if(performance.now()-t0<5000)setTimeout(spy,250)};spy();
+return JSON.stringify({info:'bailed at '+(sp*2.237|0)+' mph, rag '+!!m.rag,shots:[[150,'b1'],[250,'b2'],[350,'b3'],[500,'b4'],[700,'b5'],[500,'b6'],[600,'b7']]})})()

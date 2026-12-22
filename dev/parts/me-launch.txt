@@ -1,0 +1,6 @@
+(()=>{LIB
+mute();m.on=true;r.time(13);r.person(true);m.x=r.X(606);m.z=r.Z(428)+8.5;m.y=0;for(let i=0;i<30;i++)r.tick(1/60);const t0=performance.now(),tops=[],by={};let n=0,home=[m.x,m.z];
+for(let k=0;k<200&&performance.now()-t0<22000;k++){r.ragEnd();m.x=home[0];m.z=home[1];m.y=0;const L=openPeds(),q=L[Math.random()*L.length|0];if(!q)continue;const sp=[6,9,13,20][k%4],x=q.x,z=q.z,ry=q.ry-Math.PI/2+(Math.random()-.5)*.6;Object.assign(m,{x,z,y:0,vx:0,vz:0,vy:0,face:q.ry});r.tick(1/60);
+const V=r.makeRide(0,'#c3121c',0,0,ry);const b=4.2+sp*.05;r.upright(V,x-Math.cos(ry)*b,z+Math.sin(ry)*b);V.v.set(Math.cos(ry)*sp,0,-Math.sin(ry)*sp);r.loose.push(V);let R=null,top=0;for(let f=0;f<200;f++){r.tick(1/60);if(!R){R=m.rag;if(!R&&f>70)break;continue}if(R!==m.rag||R.up!==undefined)break;top=Math.max(top,R.p[0].y)}
+if(R){n++;tops.push(top);(by[sp]||=[0,0])[0]++;if(top>2)by[sp][1]++}const i=r.loose.indexOf(V);if(i>=0)r.loose.splice(i,1);V.g.visible=false;const j=r.left.indexOf(V);if(j>=0){r.left.splice(j,1);r.near(V.x,V.z).filter(b=>b.owner===V).forEach(b=>b.x=1e6)}}
+r.ragEnd();unmute();tops.sort((a,b)=>a-b);return JSON.stringify({playerHits:n,over2m:tops.filter(t=>t>2).length,median:tops[n>>1],max:tops[n-1],by})})()

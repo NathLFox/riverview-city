@@ -1,0 +1,7 @@
+(async()=>{const r=riverview,m=r.me,w=t=>new Promise(f=>setTimeout(f,t)),L=window.__log=[];m.on=true;r.time(13);if(!m.third)r.person(true);
+const x0=r.X(766),z0=r.Z(427),P=r.parked.filter(p=>!p.gone&&(p.k>=6)).sort((a,b)=>Math.hypot(a.x-x0,a.z-z0)-Math.hypot(b.x-x0,b.z-z0))[0];
+const lw=(a,c)=>[P.x+a*Math.cos(P.ry)+c*Math.sin(P.ry),P.z-a*Math.sin(P.ry)+c*Math.cos(P.ry)];const [px,pz]=lw(-1.4,1.9);Object.assign(m,{x:px,z:pz,y:0,vx:0,vz:0,fly:false,ground:true,cy:1.68,yaw:P.ry-Math.PI*.3,pitch:-.2,zoom:4.5,boom:4.5});
+await w(300);const R=r.ride();if(!R)return JSON.stringify({info:'no car in reach',shots:[]});r.enterCar(R);const V=m.car;const t0=performance.now();
+const spy=()=>{const A=m.act,d=V.door,h=r.hero;h.updateMatrixWorld(true);let nan=0;h.traverse(o=>{if(o.matrixWorld.elements.some(x=>!Number.isFinite(x)))nan++});L.push([((performance.now()-t0)/1000).toFixed(1),A?A.kind+(A.path?.length?'-walk':''):'none',d?+d.a.toFixed(2):null,h.visible?1:0,nan,document.getElementById('speed').hidden?0:1]);if(performance.now()-t0<7000)setTimeout(spy,200)};spy();
+const go=()=>{if(m.act)return setTimeout(go,100);setTimeout(()=>r.leaveCar(),300)};go();
+return JSON.stringify({info:'kind '+P.k+' from '+R.from,shots:[[900,'hyp-1'],[450,'hyp-2'],[450,'hyp-3'],[500,'hyp-4'],[700,'hyp-5'],[450,'hyp-6'],[450,'hyp-7'],[500,'hyp-8']]})})()
