@@ -4,7 +4,7 @@ import fs from 'node:fs';
 await import('./p35.mjs');
 let s = fs.readFileSync('city.js', 'utf8');
 const fix = (a, b, n = 1) => { const k = s.split(a).length - 1; if (k !== n) throw Error(`p36: expected ${n}, found ${k}: ${a.slice(0, 90)}`); s = s.split(a).join(b); };
-fix('// ---------- sound', fs.readFileSync('dev/parts/mates.js', 'utf8') + '\n' + fs.readFileSync('dev/parts/net.js', 'utf8') + '\n' + fs.readFileSync('dev/parts/far.js', 'utf8') + '\n' + fs.readFileSync('dev/parts/spar.js', 'utf8') + '\n// ---------- sound');
+fix('// ---------- sound', fs.readFileSync('dev/parts/mates.js', 'utf8') + '\n' + fs.readFileSync('dev/parts/net.js', 'utf8') + '\n' + fs.readFileSync('dev/parts/far.js', 'utf8') + '\n' + fs.readFileSync('dev/parts/spar.js', 'utf8') + '\n' + fs.readFileSync('dev/parts/seats.js', 'utf8') + '\n// ---------- sound');
 // the world stays alive, and gets recycled, around every player, not just you
 fix('const focus = { x: X(690), z: Z(430) }, farOff = (x, z) => Math.hypot(x - focus.x, z - focus.z),', 'const mates = [], toward = { at: null }, focus = { x: X(690), z: Z(430) }, farOff = (x, z) => { if (toward.at) return Math.hypot(x - toward.at.x, z - toward.at.z); let d = Math.hypot(x - focus.x, z - focus.z); for (const m of mates) d = Math.min(d, Math.hypot(x - m.x, z - m.z)); return d; },');
 fix('const blocks = [], unseen = (x, z) => { ', 'const blocks = [], unseen = (x, z) => { for (const m of mates) if (Math.hypot(m.x - x, m.z - z) < 60) return false; '); // nothing vanishes under another player's nose
@@ -49,5 +49,33 @@ fix('    if (on > .02) pedGuard(p, i);\n  }); for (const k in pm) pm[k].instance
 fix('if (me.on && !me.car && me.y < 2) { const a = p.x - me.x, b = p.z - me.z, r = Math.hypot(a, b); if (r < .5 && r > 1e-4) { p.x = me.x + a / r * .5; p.z = me.z + b / r * .5; } }', 'for (const o of feet()) if (o.y < 2) { const a = p.x - o.x, b = p.z - o.z, r = Math.hypot(a, b); if (r < .5 && r > 1e-4) { p.x = o.x + a / r * .5; p.z = o.z + b / r * .5; } }');
 fix('  if (me.y < 1.2) { for (const c of cars) { if ((nx - c.x)', '  if (!me.fly) for (const o of mates) if (!o.car && !o.rag && Math.abs(o.y - me.y) < 1.5) { const dx = nx - o.x, dz = nz - o.z, r = Math.hypot(dx, dz); if (r < .5 && r > 1e-4) { nx = o.x + dx / r * .5; nz = o.z + dz / r * .5; } } // players can\'t stand inside each other\n  if (me.y < 1.2) { for (const c of cars) { if ((nx - c.x)');
 fix('self.riverview = { mates,', 'self.riverview = { FAR, farP, codeOf, wear, JK, rival, onMe, memOf, punchMe, punchMate, takePunch, wallop, fromGuest, fromHost, spar: SPAR, mates,');
+// passengers (seats.js)
+fix('else if (me.car) drive(dt); else walk(dt);', 'else if (me.car) { if (!me.pas) drive(dt); } else walk(dt);');
+fix('{ moveMates(dt); movePeds(dt); }', '{ moveMates(dt); if (me.pas) ridden(dt); movePeds(dt); } cabin();');
+fix('  me.shake = (me.shake || 0) * Math.exp(-dt * 6); const idle = T0 - (me.looked ?? -9) > 1.1,', '  carCam(V, v, r0, dt, K.eye);\n}\nfunction carCam(V, v, r0, dt, eye) { // the view from a seat, or from behind the car\n  const K = SPEC[V.k], e = k => 1 - Math.exp(-dt * k); me.shake = (me.shake || 0) * Math.exp(-dt * 6); const idle = T0 - (me.looked ?? -9) > (me.pas ? 5 : 1.1),');
+fix('const [ex, ey, ez] = K.eye; cam.position.set(ex, ey - K.cg, ez)', 'const [ex, ey, ez] = eye; cam.position.set(ex, ey - K.cg, ez)');
+fix("if (me.car) { wheel.V = me.car; wheel.at = T0; }", "if (me.car && !me.pas) { wheel.V = me.car; wheel.at = T0; }");
+fix('!V ? null : V === me.car || V === wheel.V', '!V ? null : V === me.car && !me.pas || V === wheel.V');
+fix("for (const c of cars) if (c.v < 4) look(c, 'traffic'); return hitV;", "for (const c of cars) if (c.v < 4) look(c, 'traffic'); lifts(look); if (hitV?.from === 'seat') { hitV.o = mates.find(m => carOf(m) === hitV.V); hitV.i = freeSeat(hitV.V); } return hitV;");
+fix("s: (r.from === 'left' ? 'Drive this ' : 'Steal this ') + SPEC[r.V.k].n,", "s: r.from === 'seat' ? 'Get in with ' + r.o.name : (r.from === 'left' ? 'Drive this ' : 'Steal this ') + SPEC[r.V.k].n,");
+fix('const getIn = ({ V, from }) => {\n', 'const getIn = ({ V, from, o, i }) => {\n  if (from === \'seat\') { sitDown(V, o, i); driveUI(); return; }\n');
+fix('const DOOR = k => {', 'const DOOR = (k, back) => {'); fix('  if (k === 0) return { f: .92,', '  if (k === 0 && back) return { f: -.42, b: -1.36, y0: .36, belt: .95, top: 1.37, gf: -.45, up: false };\n  if (k === 0) return { f: .92,');
+fix('if (V.door && V.door.s === s) return V.door; const D = DOOR(V.k);', 'if (V.door && V.door.s === s && V.door.back === !!V.back) return V.door; const D = DOOR(V.k, V.back);'); fix('return V.door = { p, gap, s, up:', 'return V.door = { p, gap, s, back: !!V.back, up:');
+fix('const seatOf = V => { const [ex, ey, ez] = SPEC[V.k].eye;', 'const seatOf = (V, i = 0) => { const [ex, ey, ez] = SEATS[V.k][i];');
+fix('const standAt = (V, s) => V.k === 2 ? [3.7, s * (SPEC[2].w / 2 + .5)] : [seatOf(V)[0] + .05,', 'const standAt = (V, s, i) => V.k === 2 ? [3.7, s * (SPEC[2].w / 2 + .5)] : [(V.k === 1 && i > 1 ? seatOf(V)[0] : seatOf(V, i)[0]) + .05,');
+fix("const V = me.car; if (!V) return;\n  const hw = SPEC[V.k].w / 2, st = seatOf(V), [la, lc] = toL(V, x0, z0), s = V.k === 2 ? -1 : Math", "const V = me.car; if (!V) return; const i = me.pas?.i || 0; if (!i) V.back = false;\n  const hw = SPEC[V.k].w / 2, st = seatOf(V, i), [la, lc] = toL(V, x0, z0), s = V.k === 2 ? -1 : i ? seatSide(V, i) : Math");
+fix('Q = standAt(V, s), ends', 'Q = standAt(V, s, i), ends'); fix("act: { kind: 'in', V, s, t: 0,", "act: { kind: 'in', i, V, s, t: 0,");
+fix("let pick = null; for (const s of V.k === 2 ? [-1, 1] : [1, -1]) { const Q = standAt(V, s),", "const pas = me.pas, i = pas?.i || 0; V.back = i > 1 && V.k === 0; let pick = null; for (const s of V.k === 2 ? [-1, 1] : i ? [seatSide(V, i)] : [1, -1]) { const Q = standAt(V, s, i),");
+fix("const { s, Q } = pick, hw = SPEC[V.k].w / 2, st = seatOf(V); let Q2 = [V.k === 2 ? 3.2 : st[0] - .5,", "const { s, Q } = pick, hw = SPEC[V.k].w / 2, st = seatOf(V, i); let Q2 = [V.k === 2 ? 3.2 : Q[0] - .55,");
+fix("me.car = null; settle(V); V.v.set(0, 0, 0); V.w.set(0, 0, 0); V.f = 0; V.dash", "me.car = me.pas = null; if (!pas) { settle(V); V.v.set(0, 0, 0); V.w.set(0, 0, 0); V.f = 0; } V.dash");
+fix("act: { kind: 'out', V, s, t: 0,", "act: { kind: 'out', pas: !!pas, i, V, s, t: 0,");
+fix("if (A.kind === 'out') park(A.V);", "if (A.kind === 'out' && !A.pas) park(A.V);"); fix("me.act = null; park(V); if (P)", "me.act = null; if (!A.pas) park(V); if (P)");
+fix("const A = me.act, V = A.V, s = A.s, st = seatOf(V), seat", "const A = me.act, V = A.V, s = A.s, st = seatOf(V, A.i), seat");
+fix("[-l, 0], [l, 0], [0, w + 1], [0, -w - 1]]) { const [x, z] = loc(V.x, V.z, V.ry, a, c),", "[-l, 0], [l, 0], [0, w + 1], [0, -w - 1]]) { const [x, z] = loc(V.x, V.z, V.ry, a, me.pas ? c * seatSide(V, me.pas.i) : c),");
+fix("me.car = null; if (moving || V.wheels < 3) letGo(V); else park(V); V.dash", "const pas = me.pas; me.car = me.pas = null; if (!pas) { if (moving || V.wheels < 3) letGo(V); else park(V); } V.dash");
+fix("$('jump').textContent = on ? 'Brake' : 'Jump';", "$('jump').textContent = on ? 'Brake' : 'Jump'; $('jump').hidden = on && !!me.pas;");
+fix('...mates.filter(m => m.car).map(m => m.car)]', '...mates.filter(m => m.car && !m.pas && m.car !== me.car).map(m => m.car)]');
+fix('self.riverview = { FAR,', 'self.riverview = { SEATS, carOf, freeSeat, sitIn, idOf, canUse: use, scrap, unsolid, FAR,');
+fix('if (V.shape) V.body.geometry.dispose(); };', 'if (V.shape) V.body.geometry.dispose(); V.cabin?.geometry.dispose(); };');
 { const h = (await import('node:crypto')).createHash('sha256').update(s).digest('hex').slice(0, 12); fix('%%BUILD%%', h); } // both players need the same build
 fs.writeFileSync('city.js', s); console.log('p36: other players and playing together added');

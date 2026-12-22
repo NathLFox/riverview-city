@@ -55,6 +55,7 @@ try {
   if (want.some(w => w.startsWith('s-'))) await (await import('./spar-test.mjs')).default({ cmd, ev, snap, frames, sleep, want });
   if (want.some(w => w.startsWith('w-'))) await (await import('./mind2-test.mjs')).default({ cmd, ev, snap, frames, sleep, want });
   if (want.some(w => w.startsWith('m-'))) await (await import('./mind-test.mjs')).default({ cmd, ev, snap, frames, sleep, want });
+  if (want.some(w => w.startsWith('r-'))) await (await import('./seats-test.mjs')).default({ ev, snap, sleep, want });
   if (want.includes('fleet')) await (await import('./fleet-test.mjs')).default({ cmd, ev, sleep, until });
   if (want.includes('llock')) await (await import('./lock-test.mjs')).default({ cmd, ev, snap, frames, sleep });
   if (want.includes('lpics')) await (await import('./lock-pics.mjs')).default({ cmd, ev, snap, frames });

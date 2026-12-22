@@ -8,7 +8,9 @@ const clock = () => performance.now() / 1000, q2 = v => Math.round(v * 100) / 10
 const colOf = V => V.col ||= '#' + V.body.material.color.getHexString();
 const poseOf = V => [q2(V.p.x), q2(V.p.y), q2(V.p.z), q3(V.q.x), q3(V.q.y), q3(V.q.z), q3(V.q.w), q2(V.v.x), q2(V.v.y), q2(V.v.z)];
 // smoothing: keep the last few reports, and show things a moment in the past, in between two of them
-const netTrack = (o, a, key = '_nb') => { const b = o[key] ||= [], L = b[b.length - 1]; if (L && (Math.abs(a[0] - L[1]) > 25 || Math.abs(a[1] - L[2]) > 25)) b.length = 0; b.push([clock(), ...a]); while (b.length > 6) b.shift(); o[key + 'At'] = clock(); };
+// (players' own reports carry the time they were made, so uneven delivery doesn't show as a jerky car)
+const stamp = (m, t) => { if (!Number.isFinite(t)) return clock(); const lag = clock() - t; m.lag = m.lag === undefined || lag < m.lag || lag - m.lag > 1 ? lag : Math.min(lag, m.lag + .001); return t + m.lag; };
+const netTrack = (o, a, key = '_nb', at = clock()) => { const b = o[key] ||= [], L = b[b.length - 1]; if (L && at <= L[0]) { o[key + 'At'] = clock(); return; } if (L && (Math.abs(a[0] - L[1]) > 25 || Math.abs(a[1] - L[2]) > 25)) b.length = 0; b.push([at, ...a]); while (b.length > 6) b.shift(); o[key + 'At'] = clock(); };
 const sample = (o, ang, key = '_nb') => {
   const b = o[key]; if (!b || !b.length) return null; const t = clock() - NETW.delay; if (b.length === 1 || t <= b[0][0]) return b[b.length === 1 ? 0 : 0];
   let i = 1; while (i < b.length - 1 && b[i][0] < t) i++; const A = b[i - 1], B = b[i], k = Math.min(1.4, (t - A[0]) / Math.max(1e-3, B[0] - A[0]));
@@ -16,18 +18,19 @@ const sample = (o, ang, key = '_nb') => {
 };
 // ---------- what each player sends: where they are, and their vehicle if they're in one ----------
 const stateOf = (o, isMe) => {
-  const s = { x: q2(o.x), y: q2(o.y || 0), z: q2(o.z), vx: q2(o.vx || 0), vz: q2(o.vz || 0), f: q3(isMe && !o.third && !o.car ? o.yaw + PI : o.face ?? 0), g: o.ground ? 1 : 0 };
-  if (isMe) fightState(s); if (o.rag) s.R = o.rag.p.flatMap(v => [q2(v.x), q2(v.y), q2(v.z)]); if (o.car) s.c = { k: o.car.k, col: colOf(o.car), p: poseOf(o.car) }; return s;
+  const s = { t: q3(clock()), x: q2(o.x), y: q2(o.y || 0), z: q2(o.z), vx: q2(o.vx || 0), vz: q2(o.vz || 0), f: q3(isMe && !o.third && !o.car ? o.yaw + PI : o.face ?? 0), g: o.ground ? 1 : 0 };
+  if (isMe) fightState(s); if (o.rag) s.R = o.rag.p.flatMap(v => [q2(v.x), q2(v.y), q2(v.z)]); if (o.pas) s[isMe && me.act ? 'q' : 'p'] = [idOf(o.pas.o), o.pas.i]; else if (o.car) s.c = { k: o.car.k, col: colOf(o.car), p: poseOf(o.car), h: Math.round(o.car.hp), w: q2(o.car.st || 0) }; return s;
 };
-const mateFrom = (m, s) => { m.s = s; netTrack(m, [s.x, s.z, s.y, s.f, s.vx, s.vz]); if (s.c) netTrack(m, s.c.p, '_cb'); if (s.R) netTrack(m, s.R, '_rb'); };
+const mateFrom = (m, s) => { m.s = s; const at = m.at = stamp(m, s.t); netTrack(m, [s.x, s.z, s.y, s.f, s.vx, s.vz], '_nb', at); if (s.c) netTrack(m, s.c.p, '_cb', at); if (s.R) netTrack(m, s.R, '_rb', at); };
 const steerMate = (m, dt) => { // a remote player, drawn where they were a moment ago
-  const s = m.s; if (!s) return; const a = sample(m, [4]); if (!a) return; mateFight(m, s, dt);
+  const s = m.s; if (!s) return; const a = sample(m, [4]); if (!a) return; mateFight(m, s, dt); if (m.pas && s.c) unseat(m);
   if (s.c && !m.car) { // they've got into something
-    const V = makeRide(s.c.k, s.c.col, s.c.p[0], s.c.p[2], 0); V.col = s.c.col; V.mate = m; V.puppet = true; if (V.dash) V.dash.visible = false; m.car = V; m._cb = null; netTrack(m, s.c.p, '_cb');
+    const V = makeRide(s.c.k, s.c.col, s.c.p[0], s.c.p[2], 0); V.col = s.c.col; V.mate = m; V.puppet = true; if (V.dash) V.dash.visible = false; m.car = V; m._cb = null; netTrack(m, s.c.p, '_cb', m.at);
     if (net.host) for (const L of [...left]) if (L.from === m.id && Math.hypot(L.x - V.p.x, L.z - V.p.z) < 8) { left.splice(left.indexOf(L), 1); unsolid(L.b); scrap(L); } // back into the one they left: no twin
   }
-  if (!s.c && m.car) { const V = m.car; m.car = null; m._cb = null; if (net.host) { V.from = m.id; V.fromAt = T0; V.puppet = false; V.mate = null; park(V); } else scrap(V); }
-  if (m.car) { const V = m.car, c = sample(m, null, '_cb'); if (c) { V.p.set(c[1], c[2], c[3]); V.q.set(c[4], c[5], c[6], c[7]).normalize(); V.v.set(c[8], c[9], c[10]); V.w.set(0, 0, 0); axes(V); settle(V); } m.x = V.x; m.z = V.z; m.y = Math.max(0, V.y); m.vx = V.v.x; m.vz = V.v.z; return; }
+  if (!s.c && m.car && !m.pas) { const V = m.car; m.car = null; m._cb = null; if (net.host) { V.from = m.id; V.fromAt = T0; V.puppet = false; V.mate = null; if (V.v.length() > 4) letGo(V); else park(V); } /* bailed out: it carries on without them */ else scrap(V); }
+  if (seated(m, s)) return carried(m);
+  if (m.car) { const V = m.car, c = sample(m, null, '_cb'); if (c) { V.p.set(c[1], c[2], c[3]); V.q.set(c[4], c[5], c[6], c[7]).normalize(); V.v.set(c[8], c[9], c[10]); V.w.set(0, 0, 0); axes(V); settle(V); V.hp = s.c?.h ?? 100; V.st = s.c?.w || 0; } m.x = V.x; m.z = V.z; m.y = Math.max(0, V.y); m.vx = V.v.x; m.vz = V.v.z; return; }
   if (s.R) { const r = sample(m, null, '_rb'), n = (r.length - 1) / 3; if (!m.rag) { m.rag = { p: Array.from({ length: n }, () => new V3()) }; thudFar(.3, Math.hypot(m.x - cam.position.x, m.z - cam.position.z), heardAt(m.x, m.z)); } for (let j = 0; j < n; j++) m.rag.p[j].set(r[1 + j * 3], r[2 + j * 3], r[3 + j * 3]); m.x = m.rag.p[0].x; m.z = m.rag.p[0].z; m.y = a[3]; m.vx = m.vz = 0; return; }
   if (m.rag) { m.rag = null; m._rb = null; }
   m.x = a[1]; m.z = a[2]; m.y = a[3]; m.face = a[4]; m.vx = a[5]; m.vz = a[6]; m.ground = !!s.g; gait(m.gait, m.ground ? Math.hypot(m.vx, m.vz) : 0, dt, .87);
@@ -68,7 +71,7 @@ const hostGame = async () => {
   if (!self.rvNet || net.role) return; net.status = 'Starting…'; netUI();
   try { const r = await self.rvNet.host(NETW.port); net.addrs = r.addrs; net.port = r.port; } catch (e) { net.status = 'Couldn\'t start hosting (' + e.message + '). Is another copy already hosting?'; netUI(); return; }
   net.role = 'host'; net.host = true; net.col = NETW.cols[0]; net.status = '';
-  self.rvNet.on('join', (id, from) => net.peers.set(id, { id, from, m: null, ev: [], last: clock() }));
+  self.rvNet.on('join', (id, from) => { net.peers.set(id, { id, from, m: null, ev: [], last: clock() }); }); // (returns nothing: the app would try to copy it)
   self.rvNet.on('msg', (id, s) => hostMsg(id, s)); self.rvNet.on('leave', id => dropPeer(id));
   self.rvEditsSaved = all => tellAll({ edits: all }); // you changed the world: show the guests
   farOpen(); say('You\'re hosting. Others can join you now'); netUI();

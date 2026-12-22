@@ -841,7 +841,7 @@ const think = (p, dt) => { // returns how they move this frame: direction, dista
 };
 function movePeds(dt) {
   if (net.guest) return guestPeds(dt);
-  if (me.car) { wheel.V = me.car; wheel.at = T0; } pgrid.clear(); for (const p of peds) { const k = pkey(p.x, p.z), l = pgrid.get(k); l ? l.push(p) : pgrid.set(k, [p]); }
+  if (me.car && !me.pas) { wheel.V = me.car; wheel.at = T0; } pgrid.clear(); for (const p of peds) { const k = pkey(p.x, p.z), l = pgrid.get(k); l ? l.push(p) : pgrid.set(k, [p]); }
   peds.forEach((p, i) => {
     if (p.rag && pedRag(p, i, dt)) return; const sx = p.x, sz = p.z, rocked = reel(p, dt), hurt = pedHit(p); if (hurt) flattened(p, hurt); if (hurt) { pedFall(p, hurt); if (pedRag(p, i, dt)) return; }
     if (p.y) { p.vy = (p.vy || 0) - 13 * dt; p.y += p.vy * dt; const g = Math.max(0, floorAt(p.x, p.z, p.y + .2)); if (p.y <= g) { p.y = g; p.vy = 0; } } // stepping down off whatever they landed on
@@ -890,7 +890,7 @@ const PLACES = M.places.map(([n, x, y, gx, gy]) => ({ n, lx: x, ly: y, x: X(x), 
 const say = s => { $('toast').textContent = s; $('toast').classList.add('on'); clearTimeout(say.t); say.t = setTimeout(() => $('toast').classList.remove('on'), 2800); };
 const jumpTo = f => { if (fade) return; fade = true; $('fade').classList.add('on'); setTimeout(() => { getOut(true); ragEnd(); f(); me.vy = me.vx = me.vz = 0; me.face = me.yaw + PI; me.boom = 0; me.cy = me.y + 1.68; $('fade').classList.remove('on'); fade = false; }, 380); };
 const use = () => { // what E does here
-  if (me.act || me.rag) return null; if (me.car) return { s: Math.abs(me.car.f) < 1.5 ? 'Get out' : 'Bail out', f: () => Math.abs(me.car.f) < 1.5 ? leaveCar() : bail(), now: true }; const r = ride(), take = r && { s: (r.from === 'left' ? 'Drive this ' : 'Steal this ') + SPEC[r.V.k].n, f: () => enterCar(r), now: true }; if (r && r.g < 1.2) return take;
+  if (me.act || me.rag) return null; if (me.car) return { s: Math.abs(me.car.f) < 1.5 ? 'Get out' : 'Bail out', f: () => Math.abs(me.car.f) < 1.5 ? leaveCar() : bail(), now: true }; const r = ride(), take = r && { s: r.from === 'seat' ? 'Get in with ' + r.o.name : (r.from === 'left' ? 'Drive this ' : 'Steal this ') + SPEC[r.V.k].n, f: () => enterCar(r), now: true }; if (r && r.g < 1.2) return take;
   const tw = (a, y, b) => { const p = new V3(TOWER[0] + a, y, TOWER[1] + b); return TOWER.ob.D ? p.applyMatrix4(TOWER.ob.D) : p; }, top = tw(0, 68, 0), foot = tw(0, 0, 14.5), to = (p, o) => Object.assign(me, { x: p.x, y: p.y, z: p.z }, o); if (!TOWER.ob.del && me.y > top.y - 8 && me.y < top.y + 8 && Math.hypot(me.x - top.x, me.z - top.z) < 15) return { s: 'Take the lift down', f: () => to(tw(0, 0, 16.5), { yaw: PI, pitch: 0 }) };
   if (!TOWER.ob.del && Math.abs(me.y - foot.y) < 3 && Math.hypot(me.x - foot.x, me.z - foot.z) < 5) return { s: 'Take the lift up', f: () => { to(tw(8.6, 68, -7.4), { yaw: -1, pitch: -.14, fly: false }); flyUI(); } };
   const ms = new V3(METRO[0], 0, METRO[1] + 3); if (METRO.ob.D) ms.applyMatrix4(METRO.ob.D); if (!METRO.ob.del && Math.abs(me.y - ms.y) < 3 && Math.hypot(me.x - ms.x, me.z - ms.z) < 7) return { s: 'Catch the metro', f: () => map(true), now: true };
@@ -978,7 +978,7 @@ const gapTo = V => { const b = boxOf(V), dx = me.x - V.x, dz = me.z - V.z; retur
 const left = [], loose = []; // vehicles the player has got out of, and ones knocked flying
 const ride = () => { // the nearest vehicle within reach
   if (me.fly || me.car) return null; let best = 2.2, hitV = null; const look = (V, from) => { if (Math.abs(V.x - me.x) > 9 || Math.abs(V.z - me.z) > 9 || Math.abs((V.y || 0) - me.y) > 1) return; const g = gapTo(V); if (g < best) { best = g; hitV = { V, from, g }; } };
-  for (const p of parked) if (!p.gone) look(p, 'parked'); for (const V of left) if (V.hp > 0) look(V, 'left'); for (const c of cars) if (c.v < 4) look(c, 'traffic'); return hitV;
+  for (const p of parked) if (!p.gone) look(p, 'parked'); for (const V of left) if (V.hp > 0) look(V, 'left'); for (const c of cars) if (c.v < 4) look(c, 'traffic'); lifts(look); if (hitV?.from === 'seat') { hitV.o = mates.find(m => carOf(m) === hitV.V); hitV.i = freeSeat(hitV.V); } return hitV;
 };
 const axes = V => { V.F.set(1, 0, 0).applyQuaternion(V.q); V.U.set(0, 1, 0).applyQuaternion(V.q); V.R.set(0, 0, 1).applyQuaternion(V.q); if (Math.abs(V.F.y) < .95) V.ry = Math.atan2(-V.F.z, V.F.x); const c = SPEC[V.k].cg; V.x = V.p.x - V.U.x * c; V.y = V.p.y - V.U.y * c; V.z = V.p.z - V.U.z * c; };
 const makeRide = (k, col, x, z, ry) => {
@@ -1040,7 +1040,7 @@ const rubble = dt => {
   }
 };
 // --- turning parked, waiting and passing vehicles into loose bodies, and back again
-const scrap = V => { scene.remove(V.g); V.body.material.dispose(); if (V.shape) V.body.geometry.dispose(); };
+const scrap = V => { scene.remove(V.g); V.body.material.dispose(); if (V.shape) V.body.geometry.dispose(); V.cabin?.geometry.dispose(); };
 const eject = (V, e, d, s, o) => { // the driver gets out on the kerb side and legs it
   let p = peds[0], far = -1; for (const q of peds) { const r = farOff(q.x, q.z); if (r > far) { far = r; p = q; } } const [x, z] = loc(V.x, V.z, V.ry, 0, -SPEC[V.k].w / 2 - .6);
   Object.assign(p, { rag: null, y: 0, trail: null, e, d, s: clamp(s, 1, e.len - 1), side: 1, lat: 1, cross: false, wait: false, x, z, flee: 9, ry: Math.atan2(-Math.sin(V.ry), -Math.cos(V.ry)), mood: null, mull: null, foe: false, aid: null, low: 0, mem: null, mems: null, vs: null }); if (o) driverOut(p, V, o);
@@ -1122,7 +1122,8 @@ function wrecks(dt) {
   if (frames % 120 === 0) for (const V of [...left]) if (V.wreck && (V.down = (V.down || 0) + 2) && (farOff(V.x, V.z) > 160 || (V.down > 60 && farOff(V.x, V.z) > 50 && unseen(V.x, V.z))) && at(V.x, V.z) & DRIVE) { left.splice(left.indexOf(V), 1); unsolid(V.b); scrap(V); } // towed away
   rubble(dt);
 }
-const getIn = ({ V, from }) => {
+const getIn = ({ V, from, o, i }) => {
+  if (from === 'seat') { sitDown(V, o, i); driveUI(); return; }
   let car; const n = SPEC[V.k].n;
   if (from === 'left') { car = V; unsolid(V.b); V.b = null; left.splice(left.indexOf(V), 1); upright(V); say('Back behind the wheel'); }
   else if (from === 'parked') { V.gone = true; unsolid(V.b); vanish(V); net.took(V); car = makeRide(V.k, V.c, V.x, V.z, V.ry); if (Math.random() < .35) { alarm(heardAt(V.x, V.z)); say(V.k > 2 ? 'You\'ve nicked a ' + n + ', and the alarm\'s going!' : 'You\'ve set the alarm off!'); } else say('You\'ve nicked a ' + n); }
@@ -1132,15 +1133,16 @@ const getIn = ({ V, from }) => {
 const getOut = force => {
   if (me.act) endAct(); const V = me.car; if (!V) return true; const moving = V.v.length() > 4; if (!force && moving) { say('Slow down first'); return false; }
   const w = SPEC[V.k].w / 2 + .6, l = V.len / 2 + .7; let spot;
-  for (const [a, c] of [[0, w], [0, -w], [-l * .6, w], [-l * .6, -w], [l * .6, w], [l * .6, -w], [-l, 0], [l, 0], [0, w + 1], [0, -w - 1]]) { const [x, z] = loc(V.x, V.z, V.ry, a, c), y = floorAt(x, z, V.y + .5); if (y > -1 && near(x, z).every(q => q.y0 > y + 1.7 || q.y1 <= y + .45 || !pushOut(q, x, z, .36)) && cars.every(o => Math.abs(o.x - x) > 7 || Math.abs(o.z - z) > 7 || !pushOut(boxOf(o), x, z, .36))) { spot = [x, z, y]; break; } }
+  for (const [a, c] of [[0, w], [0, -w], [-l * .6, w], [-l * .6, -w], [l * .6, w], [l * .6, -w], [-l, 0], [l, 0], [0, w + 1], [0, -w - 1]]) { const [x, z] = loc(V.x, V.z, V.ry, a, me.pas ? c * seatSide(V, me.pas.i) : c), y = floorAt(x, z, V.y + .5); if (y > -1 && near(x, z).every(q => q.y0 > y + 1.7 || q.y1 <= y + .45 || !pushOut(q, x, z, .36)) && cars.every(o => Math.abs(o.x - x) > 7 || Math.abs(o.z - z) > 7 || !pushOut(boxOf(o), x, z, .36))) { spot = [x, z, y]; break; } }
   if (!spot && !force) { say('No room to get out here'); return false; } if (!spot) spot = [V.x, V.z, Math.max(0, V.y)];
-  me.car = null; if (moving || V.wheels < 3) letGo(V); else park(V); V.dash && (V.dash.visible = false);
+  const pas = me.pas; me.car = me.pas = null; if (!pas) { if (moving || V.wheels < 3) letGo(V); else park(V); } V.dash && (V.dash.visible = false);
   Object.assign(me, { x: spot[0], z: spot[1], y: spot[2], vx: 0, vy: 0, vz: 0, cy: spot[2] + 1.68, boom: 0, side: 0, face: V.ry + PI / 2, ground: true }); if (!spot[2]) me.safe = [spot[0], spot[1]]; driveUI(); engine(0, 0, 0); return true;
 };
-const driveUI = () => { const on = !!me.car && !me.act; $('hud').classList.toggle('driving', on); $('speed').hidden = !on; $('dot').hidden = on || me.third; $('jump').textContent = on ? 'Brake' : 'Jump'; if (!on) keys.Space = false; };
+const driveUI = () => { const on = !!me.car && !me.act; $('hud').classList.toggle('driving', on); $('speed').hidden = !on; $('dot').hidden = on || me.third; $('jump').textContent = on ? 'Brake' : 'Jump'; $('jump').hidden = on && !!me.pas; if (!on) keys.Space = false; };
 // ---------- getting in and out: a door that swings on its hinge, and a body posed through the opening ----------
-const DOOR = k => { // in car space: hinge (front) and back edge along the car, sill, waistline and roof heights, where the glass starts, and whether it lifts upward
+const DOOR = (k, back) => { // in car space: hinge (front) and back edge along the car, sill, waistline and roof heights, where the glass starts, and whether it lifts upward
   const S = SPEC[k], ex = S.eye[0];
+  if (k === 0 && back) return { f: -.42, b: -1.36, y0: .36, belt: .95, top: 1.37, gf: -.45, up: false };
   if (k === 0) return { f: .92, b: -.38, y0: .36, belt: .95, top: 1.37, gf: .3, up: false };
   if (k === 1) return { f: 1.7, b: .38, y0: .45, belt: 1.18, top: 2, gf: 1.1, up: false };
   if (k === 2) return null; // the bus has a folding door at the front, so you just step up
@@ -1148,22 +1150,22 @@ const DOOR = k => { // in car space: hinge (front) and back edge along the car, 
 };
 const doors = new Set(), ease = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
 const doorOf = (V, s) => {
-  if (V.door && V.door.s === s) return V.door; const D = DOOR(V.k); if (!D) return null; if (V.door) { V.g.remove(V.door.p); V.g.remove(V.door.gap); doors.delete(V.door); }
+  if (V.door && V.door.s === s && V.door.back === !!V.back) return V.door; const D = DOOR(V.k, V.back); if (!D) return null; if (V.door) { V.g.remove(V.door.p); V.g.remove(V.door.gap); doors.delete(V.door); }
   const hw = SPEC[V.k].w / 2, L = D.f - D.b, col = '#' + C(V.col).getHexString(), gl = D.gf - D.b, gx = (D.gf + D.b) / 2 - D.f, b = new Batch();
   b.box(-L / 2, D.y0, s * .03, L, D.belt - D.y0, .06, col).box(gx, D.top - .05, s * .03, gl, .05, .05, col).box(D.b - D.f + .03, D.belt, s * .03, .06, D.top - D.belt, .05, col).box(gx, D.belt, s * .03, gl - .04, D.top - D.belt - .05, .02, '#1c2a34');
   b.box(-L / 2, D.y0 + .05, -s * .002, L - .08, D.belt - D.y0 - .1, .012, '#3a3d44').box(D.b - D.f + .22, D.belt - .13, s * .068, .16, .035, .03, '#2a2c30'); // the inside trim and the handle
   const p = new T.Group(), m = new T.Mesh(b.build(), propMat); m.castShadow = true; p.add(m); p.position.set(D.f, 0, s * (hw + .005)); p.visible = false; V.g.add(p);
   const gb = new Batch(); gb.box((D.f + D.b) / 2, D.y0 + .02, s * (hw + .004), L - .05, D.belt - D.y0 - .03, .004, '#141619'); const gap = new T.Mesh(gb.build(), propMat); gap.visible = false; V.g.add(gap);
-  return V.door = { p, gap, s, up: D.up, a: 0, to: 0, rate: 2.4 };
+  return V.door = { p, gap, s, back: !!V.back, up: D.up, a: 0, to: 0, rate: 2.4 };
 };
 const doorTo = (V, s, to, rate = 2.4) => { const d = doorOf(V, s); if (d) { d.to = to; d.rate = rate; doors.add(d); } };
 const moveDoors = dt => { for (const d of doors) { d.a += clamp(d.to - d.a, -d.rate * dt, d.rate * dt); const ang = ease(d.a) * 1.15; if (d.up) d.p.rotation.set(0, 0, -ang); else d.p.rotation.set(0, d.s * ang, 0); d.p.visible = d.gap.visible = d.a > .003; if (d.a === d.to) { doors.delete(d); if (!d.to) thud(-.3); } } };
-const seatOf = V => { const [ex, ey, ez] = SPEC[V.k].eye; return V.k === 2 ? [ex - .35, ey - .78, ez] : [ex - .28, ey - .74, ez]; };
+const seatOf = (V, i = 0) => { const [ex, ey, ez] = SEATS[V.k][i]; return V.k === 2 ? [ex - .35, ey - .78, ez] : [ex - .28, ey - .74, ez]; };
 const toW = (V, a, c, y = 0) => { const [x, z] = loc(V.x, V.z, V.ry, a, c); return [x, V.y + y, z]; };
 const toL = (V, x, z) => { const dx = x - V.x, dz = z - V.z, c = Math.cos(V.ry), s = Math.sin(V.ry); return [dx * c - dz * s, dx * s + dz * c]; };
 const faceW = (V, dx, dz) => { const c = Math.cos(V.ry), s = Math.sin(V.ry); return Math.atan2(dx * c + dz * s, -dx * s + dz * c); };
 const clearAt = (x, z, y) => y > -1 && near(x, z).every(q => q.y0 > y + 1.7 || q.y1 <= y + .45 || !pushOut(q, x, z, .36)) && cars.every(o => Math.abs(o.x - x) > 7 || Math.abs(o.z - z) > 7 || !pushOut(boxOf(o), x, z, .36));
-const standAt = (V, s) => V.k === 2 ? [3.7, s * (SPEC[2].w / 2 + .5)] : [seatOf(V)[0] + .05, s * (SPEC[V.k].w / 2 + .5)];
+const standAt = (V, s, i) => V.k === 2 ? [3.7, s * (SPEC[2].w / 2 + .5)] : [(V.k === 1 && i > 1 ? seatOf(V)[0] : seatOf(V, i)[0]) + .05, s * (SPEC[V.k].w / 2 + .5)];
 const posed = o => { // the figure placed by hand: hips, facing, lean, how far each leg has folded into a seat, legs lifted over the sill, arms reaching
   hero.position.set(o.h[0], o.h[1] + .07, o.h[2]); heroIn.position.y = -.95; hero.rotation.set(o.tilt, o.face, 0); const sit = (o.sit[0] + o.sit[1]) / 2;
   legs.forEach((l, i) => { const w = o.sit[i], k = o.lift[i]; l.hip.rotation.x = -1.4 * w - .55 * k; l.knee.rotation.x = .06 + .75 * w + 1.2 * k; });
@@ -1171,21 +1173,21 @@ const posed = o => { // the figure placed by hand: hips, facing, lean, how far e
   torso.rotation.y = 0; headG.rotation.set(-o.tilt * .6, 0, 0);
 };
 const enterCar = r => { // walk to the driver's door, open it, get in, shut it
-  if (me.act) return; const x0 = me.x, z0 = me.z, y0 = me.y, yaw = me.yaw, pitch = me.pitch, boom = me.boom; getIn(r); const V = me.car; if (!V) return;
-  const hw = SPEC[V.k].w / 2, st = seatOf(V), [la, lc] = toL(V, x0, z0), s = V.k === 2 ? -1 : Math.abs(st[2]) < .1 && lc < 0 ? -1 : 1, Q = standAt(V, s), ends = V.len / 2 + .7, path = [];
+  if (me.act) return; const x0 = me.x, z0 = me.z, y0 = me.y, yaw = me.yaw, pitch = me.pitch, boom = me.boom; getIn(r); const V = me.car; if (!V) return; const i = me.pas?.i || 0; if (!i) V.back = false;
+  const hw = SPEC[V.k].w / 2, st = seatOf(V, i), [la, lc] = toL(V, x0, z0), s = V.k === 2 ? -1 : i ? seatSide(V, i) : Math.abs(st[2]) < .1 && lc < 0 ? -1 : 1, Q = standAt(V, s, i), ends = V.len / 2 + .7, path = [];
   if (!(Math.sign(lc) === s && Math.abs(lc) > hw * .6)) { const e = Math.abs(la) > V.len / 2 ? Math.sign(la) * ends : V.k === 2 || Math.abs(la - ends) < Math.abs(la + ends) ? ends : -ends; if (Math.abs(la) <= V.len / 2 + .2) path.push([e, Math.sign(lc || 1) * (hw + .7)]); path.push([e, s * (hw + .7)]); }
-  path.push(Q); Object.assign(me, { x: x0, z: z0, y: y0, yaw, pitch, boom, vx: 0, vz: 0, act: { kind: 'in', V, s, t: 0, path, gy: y0, sp: 0, all: 0, d0: boom } }); driveUI();
+  path.push(Q); Object.assign(me, { x: x0, z: z0, y: y0, yaw, pitch, boom, vx: 0, vz: 0, act: { kind: 'in', i, V, s, t: 0, path, gy: y0, sp: 0, all: 0, d0: boom } }); driveUI();
 };
 const leaveCar = () => { // open the door, swing out, stand, step clear and shut it
   const V = me.car; if (!V || me.act) return; if (V.v.length() > 1.5 || V.wheels < 3 || V.U.y < .8) return getOut();
-  let pick = null; for (const s of V.k === 2 ? [-1, 1] : [1, -1]) { const Q = standAt(V, s), [x, , z] = toW(V, Q[0], Q[1]), y = floorAt(x, z, V.y + .5); if (Math.abs(y - V.y) < .3 && clearAt(x, z, y)) { pick = { s, Q, y }; break; } }
-  if (!pick) return getOut(); const { s, Q } = pick, hw = SPEC[V.k].w / 2, st = seatOf(V); let Q2 = [V.k === 2 ? 3.2 : st[0] - .5, s * (hw + .95)]; { const [x, , z] = toW(V, Q2[0], Q2[1]); if (!clearAt(x, z, pick.y)) Q2 = Q; }
-  me.car = null; settle(V); V.v.set(0, 0, 0); V.w.set(0, 0, 0); V.f = 0; V.dash && (V.dash.visible = false); /* it only becomes solid once you are out, so the camera is not shut inside it */ driveUI(); engine(0, 0, 0); if (V.k !== 2) doorTo(V, s, 1, 2.6);
-  const h = toW(V, st[0], st[2], st[1]); Object.assign(me, { act: { kind: 'out', V, s, t: 0, Q, Q2, gy: pick.y, d0: me.boom }, x: h[0], z: h[2], y: pick.y, vx: 0, vz: 0, vy: 0, ground: true, face: faceW(V, 1, 0), cy: h[1] + .8 });
+  const pas = me.pas, i = pas?.i || 0; V.back = i > 1 && V.k === 0; let pick = null; for (const s of V.k === 2 ? [-1, 1] : i ? [seatSide(V, i)] : [1, -1]) { const Q = standAt(V, s, i), [x, , z] = toW(V, Q[0], Q[1]), y = floorAt(x, z, V.y + .5); if (Math.abs(y - V.y) < .3 && clearAt(x, z, y)) { pick = { s, Q, y }; break; } }
+  if (!pick) return getOut(); const { s, Q } = pick, hw = SPEC[V.k].w / 2, st = seatOf(V, i); let Q2 = [V.k === 2 ? 3.2 : Q[0] - .55, s * (hw + .95)]; { const [x, , z] = toW(V, Q2[0], Q2[1]); if (!clearAt(x, z, pick.y)) Q2 = Q; }
+  me.car = me.pas = null; if (!pas) { settle(V); V.v.set(0, 0, 0); V.w.set(0, 0, 0); V.f = 0; } V.dash && (V.dash.visible = false); /* it only becomes solid once you are out, so the camera is not shut inside it */ driveUI(); engine(0, 0, 0); if (V.k !== 2) doorTo(V, s, 1, 2.6);
+  const h = toW(V, st[0], st[2], st[1]); Object.assign(me, { act: { kind: 'out', pas: !!pas, i, V, s, t: 0, Q, Q2, gy: pick.y, d0: me.boom }, x: h[0], z: h[2], y: pick.y, vx: 0, vz: 0, vy: 0, ground: true, face: faceW(V, 1, 0), cy: h[1] + .8 });
 };
 const endAct = () => { // finish at once (a teleport, or the river)
   const A = me.act; if (!A) return; me.act = null; const d = A.V.door; if (d) { d.a = d.to = 0; doors.add(d); }
-  if (A.kind === 'out') park(A.V); if (A.kind === 'in') { hero.visible = false; Object.assign(me, { x: A.V.x, z: A.V.z, y: Math.max(0, A.V.y), boom: 0 }); } else { const [x, , z] = toW(A.V, A.Q2[0], A.Q2[1]); Object.assign(me, { x, z, y: A.gy, cy: A.gy + 1.68 }); }
+  if (A.kind === 'out' && !A.pas) park(A.V); if (A.kind === 'in') { hero.visible = false; Object.assign(me, { x: A.V.x, z: A.V.z, y: Math.max(0, A.V.y), boom: 0 }); } else { const [x, , z] = toW(A.V, A.Q2[0], A.Q2[1]); Object.assign(me, { x, z, y: A.gy, cy: A.gy + 1.68 }); }
 };
 const actCam = (A, V, w, dt) => { // a directed camera: over your shoulder on the door side, blending into the car camera (w = 1) at the hand-over
   const e = k => 1 - Math.exp(-dt * k), K = SPEC[V.k], back = V.ry - PI / 2;
@@ -1198,7 +1200,7 @@ const actCam = (A, V, w, dt) => { // a directed camera: over your shoulder on th
   cam.position.set(px + sn * cq * A.boom, py - sp * A.boom, pz + cs * cq * A.boom); cam.rotation.set(me.pitch, me.yaw, 0); hero.visible = A.boom > .75 && w < .999; me.boom = A.boom; me.side = A.side;
 };
 function act(dt) {
-  const A = me.act, V = A.V, s = A.s, st = seatOf(V), seat = toW(V, st[0], st[2], st[1]), e = k => 1 - Math.exp(-dt * k), arm = s > 0 ? 0 : 1, bus = V.k === 2;
+  const A = me.act, V = A.V, s = A.s, st = seatOf(V, A.i), seat = toW(V, st[0], st[2], st[1]), e = k => 1 - Math.exp(-dt * k), arm = s > 0 ? 0 : 1, bus = V.k === 2;
   const faceCar = faceW(V, 0, -s), faceOut = faceW(V, 0, s), faceFwd = faceW(V, 1, 0), moving = keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD || keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight || Math.hypot(stick.x, stick.y) > .3;
   let v = 0, P = null, done = false, w = 0; A.t += dt; A.all += dt; const t = A.t, two = (a, b) => { const r = [0, 0]; r[arm] = a; r[1 - arm] = b; return r; };
   if (A.kind === 'in' && A.path.length) { // walking round to the door
@@ -1228,7 +1230,7 @@ function act(dt) {
       if (!A.shut && !bus) { A.shut = true; doorTo(V, s, 0, 3.2); } const k = (t - T3) / Math.max(T4 - T3, .01);
       P = { h: [Q2[0], A.gy + .88, Q2[2]], face: turn(A.f1 ?? faceOut, faceCar, ease(k / .5) * .6), tilt: 0, sit: [0, 0], lift: [0, 0], reach: two(bus ? 0 : .9 * Math.sin(PI * clamp(k, 0, 1)), 0) };
     }
-    if (t >= T4 || (t > T2 && moving)) { done = true; if (!A.shut && !bus) doorTo(V, s, 0, 3.2); me.act = null; park(V); if (P) { me.x = P.h[0]; me.z = P.h[2]; me.face = P.face; } Object.assign(me, { y: A.gy, vx: 0, vz: 0, ground: true }); if (!A.gy) me.safe = [me.x, me.z]; }
+    if (t >= T4 || (t > T2 && moving)) { done = true; if (!A.shut && !bus) doorTo(V, s, 0, 3.2); me.act = null; if (!A.pas) park(V); if (P) { me.x = P.h[0]; me.z = P.h[2]; me.face = P.face; } Object.assign(me, { y: A.gy, vx: 0, vz: 0, ground: true }); if (!A.gy) me.safe = [me.x, me.z]; }
   }
   if (P && !done) { me.x = P.h[0]; me.z = P.h[2]; me.cy = P.h[1] + .8; } else { me.y = me.act ? A.gy : me.y; me.cy = lerp(me.cy, me.y + 1.68, e(18)); }
   me.gait ||= {}; gait(me.gait, v, dt, .87); if (done && A.kind === 'in') return;
@@ -1412,8 +1414,11 @@ function drive(dt) {
   if (V.wheels === 0 && V.y > .25) { me.jump ||= { x: V.x, z: V.z, t: 0 }; me.jump.t += dt; } else if (me.jump && V.wheels > 1) { const j = me.jump, far = Math.hypot(V.x - j.x, V.z - j.z); if (j.t > .55 && far > 6) say('Jump: ' + Math.round(far) + ' m, ' + j.t.toFixed(1) + ' s'); me.jump = null; }
   if ((V.U.y < .45 || V.wheels < 3) && V.v.length() < 1 && V.w.length() < 1) { V.bad += dt; if (V.bad > 1.8) { const q = V.wet ? V.dryAt : [V.x, V.z]; upright(V, q[0], q[1]); say('Back on your wheels'); } } else V.bad = 0;
   engine(v, V.hp > 0 ? Math.abs(go1) : 0, V.wheels > 1 ? V.slip : 0); V.glow.visible = U.night.value > .01 && !V.broken[0]; V.lights.forEach((o, i) => o.visible = !V.broken[i]); if (V.dash) { V.dash.visible = !me.third; V.dash.wheel.rotation.z = V.st * 1.9; }
-  me.shake = (me.shake || 0) * Math.exp(-dt * 6); const idle = T0 - (me.looked ?? -9) > 1.1, back = V.ry - PI / 2; hero.visible = false;
-  if (!me.third) { me.yaw += Math.atan2(Math.sin(V.ry - r0), Math.cos(V.ry - r0)); if (idle && v > 1) { me.yaw = turn(me.yaw, back, e(3)); me.pitch = lerp(me.pitch, -.04, e(2)); } const [ex, ey, ez] = K.eye; cam.position.set(ex, ey - K.cg, ez).applyQuaternion(V.q).add(V.p); cam.rotation.set(me.pitch, me.yaw, 0); cam.quaternion.premultiply(qt.copy(V.q).multiply(qu.setFromAxisAngle(UP, -V.ry))); }
+  carCam(V, v, r0, dt, K.eye);
+}
+function carCam(V, v, r0, dt, eye) { // the view from a seat, or from behind the car
+  const K = SPEC[V.k], e = k => 1 - Math.exp(-dt * k); me.shake = (me.shake || 0) * Math.exp(-dt * 6); const idle = T0 - (me.looked ?? -9) > (me.pas ? 5 : 1.1), back = V.ry - PI / 2; hero.visible = false;
+  if (!me.third) { me.yaw += Math.atan2(Math.sin(V.ry - r0), Math.cos(V.ry - r0)); if (idle && v > 1) { me.yaw = turn(me.yaw, back, e(3)); me.pitch = lerp(me.pitch, -.04, e(2)); } const [ex, ey, ez] = eye; cam.position.set(ex, ey - K.cg, ez).applyQuaternion(V.q).add(V.p); cam.rotation.set(me.pitch, me.yaw, 0); cam.quaternion.premultiply(qt.copy(V.q).multiply(qu.setFromAxisAngle(UP, -V.ry))); }
   else {
     if (idle && v > 1) { const rev = V.f < -2 && V.stun <= 0; me.yaw = turn(me.yaw, rev ? back + PI : back, e(rev ? 1.6 : V.wheels ? 3.2 : 1)); me.pitch = lerp(me.pitch, -.16, e(2)); }
     const sn = Math.sin(me.yaw), cs = Math.cos(me.yaw), sp = Math.sin(me.pitch), cq = Math.cos(me.pitch); V.camY = lerp(V.camY ?? V.y, V.y, e(9)); const y = Math.max(.4, V.camY + K.h + .55), d = reach(V.x, y, V.z, sn * cq, -sp, cs * cq, (V.len * .9 + 2.6) * (cam.aspect < 1 ? 1.4 : 1) * me.zoom / 3.6); me.boom = d < me.boom ? d : lerp(me.boom, d, e(5));
@@ -1627,7 +1632,7 @@ const MIND = {
   gawk: 45, slow: [2, 4.5], // metres ahead a driver will brake for a crash, seconds they sit and look
   driver: [.7, .4] // a driver whose car you wrecked or took: above the first they come for you, above the second they stay and rage at it, below it they leg it
 };
-const driverOf = V => !V ? null : V === me.car || V === wheel.V && T0 - wheel.at < 15 ? me : V.mate || V.from && T0 - (V.fromAt ?? -99) < 15 && mates.find(m => m.id === V.from) || null; // which player is, or just was, at the wheel
+const driverOf = V => !V ? null : V === me.car && !me.pas || V === wheel.V && T0 - wheel.at < 15 ? me : V.mate || V.from && T0 - (V.fromAt ?? -99) < 15 && mates.find(m => m.id === V.from) || null; // which player is, or just was, at the wheel
 const anger = { id: 0 }, prangs = [], wheel = { V: null, at: -99 }; // the current fight, recent crashes, what you last drove
 const span = ([a, b]) => lerp(a, b, Math.random()), nerveOf = p => p.nerve ??= Math.random(), bodyOf = p => p.br ||= { m: null, t: 0, st: 0, stop: 0, v: 0, todo: 0, stuck: 0, seen: -99, next: 0 };
 const sightline = (x0, z0, x1, z1, short = 0) => { const d = Math.hypot(x1 - x0, z1 - z0); for (let s = .5; s < d - short; s += .5) { const x = lerp(x0, x1, s / d), z = lerp(z0, z1, s / d); if (near(x, z).some(b => (b.w > .5 || b.d > .5) && !b.owner && b.y0 < 1.5 && b.y1 > 1.7 && pushOut(b, x, z, 0))) return false; } return true; };
@@ -1737,7 +1742,7 @@ const mind = (p, dt) => { // what they're up to, if it isn't just walking along;
 
 // ---------- other players: people sharing this world. Stand-ins for now (riverview.buddy); a network connection drives them later ----------
 const MATE = { cols: ['#2f6fd0', '#2e9a4a', '#e0a21a', '#8a3fc4', '#e06a1a', '#19a0a8', '#d0408a'], keep: 60, tag: 120, show: 170 }; // jacket colours; metres within which nothing near another player gets recycled; how far off you can see their name and them
-const NONE = [], drv = () => { if (!mates.length && !netV.size) return me.car ? [me.car] : NONE; const l = me.car ? [me.car] : []; for (const m of mates) if (m.car) l.push(m.car); for (const V of netV.values()) l.push(V); return l; }; // (on a guest, the host's wrecks count too) // every vehicle someone is driving
+const NONE = [], drv = () => { const mine = me.car && !me.pas; if (!mates.length && !netV.size) return mine ? [me.car] : NONE; const l = mine ? [me.car] : []; for (const m of mates) if (m.car && !m.pas) l.push(m.car); for (const V of netV.values()) l.push(V); return l; }; // (on a guest, the host's wrecks count too) // every vehicle someone is driving
 const feet = () => { const l = me.on && !me.car ? [me] : []; for (const m of mates) if (!m.car) l.push(m); return l; }; // every player on foot
 const avPath = o => { const p = []; while (o && o !== hero) { p.unshift(o.parent.children.indexOf(o)); o = o.parent; } return p; }, avAt = (r, p) => p.reduce((o, i) => o.children[i], r);
 const recolour = (root, col) => { // their own jacket colour, so you can tell players apart
@@ -1766,7 +1771,7 @@ const join = (o = {}) => { // another player arrives
     ctl: { vx: 0, vz: 0, jump: false, drive: { go: 0, steer: 0, hand: false } }, puppet: !!o.puppet, bot: o.bot || null, mate: true, on: true, f: { m: null, t: 0, st: 0, n: -1 }, box: 0, lx: 0, lz: 1, slip: [0, 0, 0], hurt: null };
   m.av = makeAvatar(col); m.tag = tagOf(name, col); mates.push(m); return m;
 };
-const leave = m => { const i = mates.indexOf(m); if (i < 0) return; forget(m); if (m.car) { if (m.puppet && !net.host) { scrap(m.car); m.car = null; } else hopOut(m, true); } scene.remove(m.av.root); m.av.root.traverse(o => { if (o.userData.own) o.geometry.dispose(); }); scene.remove(m.tag); m.tag.material.map.dispose(); m.tag.material.dispose(); mates.splice(i, 1); };
+const leave = m => { const i = mates.indexOf(m); if (i < 0) return; forget(m); if (m.pas) unseat(m); if (m.car) { if (m.puppet && !net.host) { scrap(m.car); m.car = null; } else hopOut(m, true); } scene.remove(m.av.root); m.av.root.traverse(o => { if (o.userData.own) o.geometry.dispose(); }); scene.remove(m.tag); m.tag.material.map.dispose(); m.tag.material.dispose(); mates.splice(i, 1); };
 const hopIn = (m, k = 0, col, ry = m.face - PI / 2) => { // into a vehicle: a kind (0 car, 1 van, ...) brings a fresh one, or one left behind
   if (m.car) return m.car; let V;
   if (typeof k === 'object') { V = k; const j = left.indexOf(V); if (j >= 0) { left.splice(j, 1); unsolid(V.b); V.b = null; upright(V); } else return null; }
@@ -1777,7 +1782,7 @@ const hopOut = (m, force) => { // out of the vehicle, on whichever side there's 
   const V = m.car; if (!V) return true; const moving = V.v.length() > 4; if (!force && moving) return false; const w = SPEC[V.k].w / 2 + .6, l = V.len / 2 + .7; let spot;
   for (const [a, c] of [[0, w], [0, -w], [-l * .6, w], [-l * .6, -w], [l * .6, w], [l * .6, -w], [-l, 0], [l, 0]]) { const [x, z] = loc(V.x, V.z, V.ry, a, c), y = floorAt(x, z, V.y + .5); if (y > -1 && near(x, z).every(q => q.y0 > y + 1.7 || q.y1 <= y + .45 || !pushOut(q, x, z, .36))) { spot = [x, z, y]; break; } }
   if (!spot && !force) return false; if (!spot) spot = [V.x, V.z, Math.max(0, V.y)];
-  m.car = null; V.mate = null; V.from = m.id; V.fromAt = T0; if (moving || V.wheels < 3) letGo(V); else park(V); Object.assign(m, { x: spot[0], z: spot[1], y: spot[2], vx: 0, vy: 0, vz: 0, face: V.ry + PI / 2, ground: true }); return true;
+  const pas = m.pas; m.car = m.pas = null; if (!pas) { V.mate = null; V.from = m.id; V.fromAt = T0; if (moving || V.wheels < 3) letGo(V); else park(V); } Object.assign(m, { x: spot[0], z: spot[1], y: spot[2], vx: 0, vy: 0, vz: 0, face: V.ry + PI / 2, ground: true }); if (pas && moving && spot[2] < 1) mateFall(m, { v: [V.v.x * .9, 1, V.v.z * .9], legs: 1 }); return true;
 };
 const bump = (m, nx, nz) => { // keep another player out of walls, cars, the river and other people (your own hit(), for them)
   for (let pass = 0; pass < 2; pass++) for (const b of near(nx, nz)) { if (m.y >= b.y1 - .45 || m.y + 1.75 <= b.y0) continue; const p = pushOut(b, nx, nz, .38); if (p) [nx, nz] = p; }
@@ -1797,12 +1802,13 @@ const stride = (m, dt) => { // walking, running and jumping, from what they want
   const v = Math.hypot(m.vx, m.vz); if (v > .4) m.face = turn(m.face, Math.atan2(m.vx, m.vz), 1 - Math.exp(-dt * 10)); gait(m.gait, m.ground ? v : 0, dt, .87);
 };
 const steady = (m, dt) => { // at the wheel
+  if (m.pas) return carried(m);
   const V = m.car; if (!m.puppet) { const under = physics(V, dt, m.ctl.drive); if (under) { splash(V); m.car = null; scrap(V); const q = go(...V.dryAt); Object.assign(m, { x: q[0], z: q[1], y: 0, vx: 0, vy: 0, vz: 0, ground: true }); return; } }
   if (!m.puppet) { if ((V.U.y < .45 || V.wheels < 3) && V.v.length() < 1 && V.w.length() < 1) { V.bad = (V.bad || 0) + dt; if (V.bad > 1.8) upright(V, V.x, V.z); } else V.bad = 0; }
   Object.assign(m, { x: V.x, z: V.z, y: Math.max(0, V.y), vx: V.v.x, vz: V.v.z, face: V.ry + PI / 2 }); V.glow.visible = U.night.value > .01 && !V.broken[0]; V.lights.forEach((o, i) => o.visible = !V.broken[i]); if (V.dash) V.dash.visible = false;
 };
 const dress = (m, dt) => { // their body and name, drawn where they are (your third-person pose, for them)
-  const av = m.av, d = Math.hypot(m.x - cam.position.x, m.z - cam.position.z), show = !m.car && d < MATE.show; av.root.visible = show; m.tag.visible = d < MATE.tag; m.tag.position.set(m.x, m.rag ? m.rag.p[0].y + 1.1 : m.car ? Math.max(0, m.car.y) + SPEC[m.car.k].h + .8 : m.y + 2.2, m.z); if (!show) return; if (m.rag) { heroSkin(m.rag.p, av); m.limp = true; return; } if (m.limp) { m.limp = false; heroRest(av, m.face); }
+  const av = m.av, d = Math.hypot(m.x - cam.position.x, m.z - cam.position.z), show = !m.car && d < MATE.show; av.root.visible = show; m.tag.visible = d < MATE.tag && !(m.car && m.car === me.car); m.tag.position.set(m.x, m.rag ? m.rag.p[0].y + 1.1 : m.car ? Math.max(0, m.car.y) + SPEC[m.car.k].h + .8 + (m.pas ? m.pas.i * .42 : 0) : m.y + 2.2, m.z); if (!show) return; if (m.rag) { heroSkin(m.rag.p, av); m.limp = true; return; } if (m.limp) { m.limp = false; heroRest(av, m.face); }
   const Gt = m.gait; if (!Gt.legs) return; const e = k => 1 - Math.exp(-dt * k), v = Math.hypot(m.vx, m.vz), air = !m.ground, run = Gt.r * Gt.amp, P = m.pose, k = e(12), acc = clamp(((v - (P.v ?? v)) / Math.max(dt, 1e-3)) * .02, -.12, .12); P.v = v;
   P.tilt = lerp(P.tilt, run * .17 + Gt.amp * .03 + acc, e(6)); P.air = lerp(P.air, air ? 1 : 0, k); P.run = lerp(P.run, run, k);
   av.root.position.set(m.x, m.y + .95, m.z); av.heroIn.position.y = -.95 + (Gt.pel - .88) * (1 - P.air); av.root.rotation.set(P.tilt, m.face, 0);
@@ -1823,7 +1829,8 @@ const chaseIn = (m, t, gap) => { // drive after something: along the way it went
 };
 const think2 = (m, dt) => { // the stand-in's choices
   const b = m.bot, c = m.ctl; b.t = (b.t || 0) + dt;
-  if (b.mode === 'follow') {
+  const chauffeur = me.pas?.o === m; if (b.mode === 'follow' && !chauffeur) {
+    if (m.pas) return; if (me.car && !me.pas && !m.car && !b.own && me.car.v.length() < 3 && Math.hypot(me.x - m.x, me.z - m.z) < 12 && sitIn(m, me)) return; // ride with you if there's room, or follow in their own car
     if (me.car && !m.car) { if (Math.hypot(me.x - m.x, me.z - m.z) < 40) hopIn(m, me.car.k > 2 ? me.car.k : 0, null, me.car.ry); else { c.vx = c.vz = 0; return; } }
     if (!me.car && m.car) { if (m.car.v.length() < 2) hopOut(m); else { m.ctl.drive = { go: -clamp(m.car.f / 3, -1, 1), steer: 0, hand: true }; return; } }
     if (m.car) return chaseIn(m, me.car, BOT.carGap);
@@ -1831,7 +1838,7 @@ const think2 = (m, dt) => { // the stand-in's choices
     const dx = tx - m.x, dz = tz - m.z, d = Math.hypot(dx, dz) || 1; if (Math.hypot(me.x - m.x, me.z - m.z) > BOT.far) { const a = me.yaw; Object.assign(m, { x: me.x + Math.sin(a) * 6, z: me.z + Math.cos(a) * 6, y: me.y, vx: 0, vz: 0 }); return; } // left behind: catch up out of sight
     const you = Math.hypot(me.vx, me.vz), sp = d > 6 ? GAIT.run : d > 1.2 ? Math.max(GAIT.walk * .8, you * 1.15) : d > .4 ? you : 0; c.vx = dx / d * sp; c.vz = dz / d * sp; return;
   }
-  if (b.mode === 'drive') { if (!m.car) hopIn(m, b.k ?? 0); let l = b.lead; if (!l || !cars.includes(l) || Math.hypot(l.x - m.x, l.z - m.z) > 70) l = b.lead = leadCar(m.car, cars); if (!l) { m.ctl.drive = { go: 0, steer: 0, hand: true }; return; } return chaseIn(m, l, BOT.carGap); }
+  if (b.mode === 'drive' || chauffeur) { if (!m.car) hopIn(m, b.k ?? 0); let l = b.lead; if (!l || !cars.includes(l) || Math.hypot(l.x - m.x, l.z - m.z) > 70) l = b.lead = leadCar(m.car, cars); if (!l) { m.ctl.drive = { go: 0, steer: 0, hand: true }; return; } return chaseIn(m, l, BOT.carGap); }
   if (m.car) { hopOut(m, true); return; } // wander
   let p = b.lead; if (!p || p.rag || p.flee > 0 || Math.hypot(p.x - m.x, p.z - m.z) > 30) p = b.lead = peds.filter(q => !q.rag && !q.foe && !q.mood && !q.trail && Math.hypot(q.x - m.x, q.z - m.z) < 60).sort((a, q) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(q.x - m.x, q.z - m.z))[0];
   if (!p) { c.vx = c.vz = 0; return; } const dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz) || 1, sp = d > 8 ? GAIT.run : d > 3.5 ? GAIT.walk * 1.15 : d > 2.5 ? Math.min(GAIT.walk, p.va || 0) : 0; c.vx = dx / d * sp; c.vz = dz / d * sp;
@@ -1857,14 +1864,16 @@ const share = dt => {
 // ---------- playing together over your home network: one game hosts and runs the world, the others join it ----------
 // The host's game runs everything: people, traffic, wrecks, the clock. A few times a second it tells each guest what is going on near them.
 // Each game moves its own player (so walking and driving feel instant) and tells the others where it is. Needs the desktop app (self.rvNet).
-const NETW = { port: 47896, rate: 15, send: 20, far: 230, delay: .12, lost: 6, ver: '5d2d9ed24044', cols: [JK, '#2f6fd0', '#2e9a4a', '#e0a21a', '#8a3fc4', '#e06a1a', '#19a0a8', '#d0408a'] }; // port; snapshots and player updates a second; metres of world each guest is told about; seconds of smoothing; seconds of silence before giving up on someone
+const NETW = { port: 47896, rate: 15, send: 20, far: 230, delay: .12, lost: 6, ver: '1e06ae700f20', cols: [JK, '#2f6fd0', '#2e9a4a', '#e0a21a', '#8a3fc4', '#e06a1a', '#19a0a8', '#d0408a'] }; // port; snapshots and player updates a second; metres of world each guest is told about; seconds of smoothing; seconds of silence before giving up on someone
 const netV = new Map(); // on a guest: the host's wrecks and left-behind vehicles, by id
 const net = { role: null, guest: false, host: false, name: (() => { try { return localStorage.getItem('rv-name') || ''; } catch (_) { return ''; } })(), col: NETW.cols[0], ws: null, peers: new Map(), nid: 1, sendT: 0, out: [], hostName: '', status: '' };
 const clock = () => performance.now() / 1000, q2 = v => Math.round(v * 100) / 100, q3 = v => Math.round(v * 1000) / 1000;
 const colOf = V => V.col ||= '#' + V.body.material.color.getHexString();
 const poseOf = V => [q2(V.p.x), q2(V.p.y), q2(V.p.z), q3(V.q.x), q3(V.q.y), q3(V.q.z), q3(V.q.w), q2(V.v.x), q2(V.v.y), q2(V.v.z)];
 // smoothing: keep the last few reports, and show things a moment in the past, in between two of them
-const netTrack = (o, a, key = '_nb') => { const b = o[key] ||= [], L = b[b.length - 1]; if (L && (Math.abs(a[0] - L[1]) > 25 || Math.abs(a[1] - L[2]) > 25)) b.length = 0; b.push([clock(), ...a]); while (b.length > 6) b.shift(); o[key + 'At'] = clock(); };
+// (players' own reports carry the time they were made, so uneven delivery doesn't show as a jerky car)
+const stamp = (m, t) => { if (!Number.isFinite(t)) return clock(); const lag = clock() - t; m.lag = m.lag === undefined || lag < m.lag || lag - m.lag > 1 ? lag : Math.min(lag, m.lag + .001); return t + m.lag; };
+const netTrack = (o, a, key = '_nb', at = clock()) => { const b = o[key] ||= [], L = b[b.length - 1]; if (L && at <= L[0]) { o[key + 'At'] = clock(); return; } if (L && (Math.abs(a[0] - L[1]) > 25 || Math.abs(a[1] - L[2]) > 25)) b.length = 0; b.push([at, ...a]); while (b.length > 6) b.shift(); o[key + 'At'] = clock(); };
 const sample = (o, ang, key = '_nb') => {
   const b = o[key]; if (!b || !b.length) return null; const t = clock() - NETW.delay; if (b.length === 1 || t <= b[0][0]) return b[b.length === 1 ? 0 : 0];
   let i = 1; while (i < b.length - 1 && b[i][0] < t) i++; const A = b[i - 1], B = b[i], k = Math.min(1.4, (t - A[0]) / Math.max(1e-3, B[0] - A[0]));
@@ -1872,18 +1881,19 @@ const sample = (o, ang, key = '_nb') => {
 };
 // ---------- what each player sends: where they are, and their vehicle if they're in one ----------
 const stateOf = (o, isMe) => {
-  const s = { x: q2(o.x), y: q2(o.y || 0), z: q2(o.z), vx: q2(o.vx || 0), vz: q2(o.vz || 0), f: q3(isMe && !o.third && !o.car ? o.yaw + PI : o.face ?? 0), g: o.ground ? 1 : 0 };
-  if (isMe) fightState(s); if (o.rag) s.R = o.rag.p.flatMap(v => [q2(v.x), q2(v.y), q2(v.z)]); if (o.car) s.c = { k: o.car.k, col: colOf(o.car), p: poseOf(o.car) }; return s;
+  const s = { t: q3(clock()), x: q2(o.x), y: q2(o.y || 0), z: q2(o.z), vx: q2(o.vx || 0), vz: q2(o.vz || 0), f: q3(isMe && !o.third && !o.car ? o.yaw + PI : o.face ?? 0), g: o.ground ? 1 : 0 };
+  if (isMe) fightState(s); if (o.rag) s.R = o.rag.p.flatMap(v => [q2(v.x), q2(v.y), q2(v.z)]); if (o.pas) s[isMe && me.act ? 'q' : 'p'] = [idOf(o.pas.o), o.pas.i]; else if (o.car) s.c = { k: o.car.k, col: colOf(o.car), p: poseOf(o.car), h: Math.round(o.car.hp), w: q2(o.car.st || 0) }; return s;
 };
-const mateFrom = (m, s) => { m.s = s; netTrack(m, [s.x, s.z, s.y, s.f, s.vx, s.vz]); if (s.c) netTrack(m, s.c.p, '_cb'); if (s.R) netTrack(m, s.R, '_rb'); };
+const mateFrom = (m, s) => { m.s = s; const at = m.at = stamp(m, s.t); netTrack(m, [s.x, s.z, s.y, s.f, s.vx, s.vz], '_nb', at); if (s.c) netTrack(m, s.c.p, '_cb', at); if (s.R) netTrack(m, s.R, '_rb', at); };
 const steerMate = (m, dt) => { // a remote player, drawn where they were a moment ago
-  const s = m.s; if (!s) return; const a = sample(m, [4]); if (!a) return; mateFight(m, s, dt);
+  const s = m.s; if (!s) return; const a = sample(m, [4]); if (!a) return; mateFight(m, s, dt); if (m.pas && s.c) unseat(m);
   if (s.c && !m.car) { // they've got into something
-    const V = makeRide(s.c.k, s.c.col, s.c.p[0], s.c.p[2], 0); V.col = s.c.col; V.mate = m; V.puppet = true; if (V.dash) V.dash.visible = false; m.car = V; m._cb = null; netTrack(m, s.c.p, '_cb');
+    const V = makeRide(s.c.k, s.c.col, s.c.p[0], s.c.p[2], 0); V.col = s.c.col; V.mate = m; V.puppet = true; if (V.dash) V.dash.visible = false; m.car = V; m._cb = null; netTrack(m, s.c.p, '_cb', m.at);
     if (net.host) for (const L of [...left]) if (L.from === m.id && Math.hypot(L.x - V.p.x, L.z - V.p.z) < 8) { left.splice(left.indexOf(L), 1); unsolid(L.b); scrap(L); } // back into the one they left: no twin
   }
-  if (!s.c && m.car) { const V = m.car; m.car = null; m._cb = null; if (net.host) { V.from = m.id; V.fromAt = T0; V.puppet = false; V.mate = null; park(V); } else scrap(V); }
-  if (m.car) { const V = m.car, c = sample(m, null, '_cb'); if (c) { V.p.set(c[1], c[2], c[3]); V.q.set(c[4], c[5], c[6], c[7]).normalize(); V.v.set(c[8], c[9], c[10]); V.w.set(0, 0, 0); axes(V); settle(V); } m.x = V.x; m.z = V.z; m.y = Math.max(0, V.y); m.vx = V.v.x; m.vz = V.v.z; return; }
+  if (!s.c && m.car && !m.pas) { const V = m.car; m.car = null; m._cb = null; if (net.host) { V.from = m.id; V.fromAt = T0; V.puppet = false; V.mate = null; if (V.v.length() > 4) letGo(V); else park(V); } /* bailed out: it carries on without them */ else scrap(V); }
+  if (seated(m, s)) return carried(m);
+  if (m.car) { const V = m.car, c = sample(m, null, '_cb'); if (c) { V.p.set(c[1], c[2], c[3]); V.q.set(c[4], c[5], c[6], c[7]).normalize(); V.v.set(c[8], c[9], c[10]); V.w.set(0, 0, 0); axes(V); settle(V); V.hp = s.c?.h ?? 100; V.st = s.c?.w || 0; } m.x = V.x; m.z = V.z; m.y = Math.max(0, V.y); m.vx = V.v.x; m.vz = V.v.z; return; }
   if (s.R) { const r = sample(m, null, '_rb'), n = (r.length - 1) / 3; if (!m.rag) { m.rag = { p: Array.from({ length: n }, () => new V3()) }; thudFar(.3, Math.hypot(m.x - cam.position.x, m.z - cam.position.z), heardAt(m.x, m.z)); } for (let j = 0; j < n; j++) m.rag.p[j].set(r[1 + j * 3], r[2 + j * 3], r[3 + j * 3]); m.x = m.rag.p[0].x; m.z = m.rag.p[0].z; m.y = a[3]; m.vx = m.vz = 0; return; }
   if (m.rag) { m.rag = null; m._rb = null; }
   m.x = a[1]; m.z = a[2]; m.y = a[3]; m.face = a[4]; m.vx = a[5]; m.vz = a[6]; m.ground = !!s.g; gait(m.gait, m.ground ? Math.hypot(m.vx, m.vz) : 0, dt, .87);
@@ -1924,7 +1934,7 @@ const hostGame = async () => {
   if (!self.rvNet || net.role) return; net.status = 'Starting…'; netUI();
   try { const r = await self.rvNet.host(NETW.port); net.addrs = r.addrs; net.port = r.port; } catch (e) { net.status = 'Couldn\'t start hosting (' + e.message + '). Is another copy already hosting?'; netUI(); return; }
   net.role = 'host'; net.host = true; net.col = NETW.cols[0]; net.status = '';
-  self.rvNet.on('join', (id, from) => net.peers.set(id, { id, from, m: null, ev: [], last: clock() }));
+  self.rvNet.on('join', (id, from) => { net.peers.set(id, { id, from, m: null, ev: [], last: clock() }); }); // (returns nothing: the app would try to copy it)
   self.rvNet.on('msg', (id, s) => hostMsg(id, s)); self.rvNet.on('leave', id => dropPeer(id));
   self.rvEditsSaved = all => tellAll({ edits: all }); // you changed the world: show the guests
   farOpen(); say('You\'re hosting. Others can join you now'); netUI();
@@ -2167,6 +2177,65 @@ const fromHost = e => { // a guest hears about punches between players
   if (e.pvr) { const M = moveOf(e.pvr[2]); if (M) struckThem(o(e.pvr[0]), e.pvr[1], M); }
 };
 
+// ---------- passengers: riding in another player's vehicle ----------
+// me.pas / m.pas = { o: who is driving, i: which seat }, and .car is then the driver's vehicle. The driver's game runs the vehicle; each passenger's game looks after its own seat.
+const SEATS = (() => { // where each passenger's eyes are, in car space, after the driver's own seat (0)
+  const own = SPEC.map(S => S.eye), pair = (x, y, z) => [[x, y, -z], [x, y, z]];
+  return own.map((e, k) => k === 0 ? [e, [e[0], e[1], -e[2]], ...pair(-.98, 1.18, .36)] : k === 1 ? [e, [e[0], e[1], -e[2]], ...pair(-.3, 1.75, .42)]
+    : k === 2 ? [e, ...pair(4.3, 3.65, .72), ...pair(3.3, 3.65, .72), ...pair(2.3, 3.65, .72), ...pair(1.3, 3.65, .72)] // the top deck, front seats first
+      : k >= 6 ? [e, ...pair(e[0] - .4, e[1], .46)] : [e, [e[0], e[1], -e[2]]]);
+})();
+const seatSide = (V, i) => SEATS[V.k][i][2] > 0 ? 1 : -1, myId = () => net.guest ? net.me : 'host', idOf = o => o === me ? myId() : o.id, whoIs = id => id === myId() ? me : mates.find(m => m.id === id);
+const carOf = o => o && !o.pas && (o === me ? !me.act && me.car : mates.includes(o) && o.car) || null; // the vehicle this player is driving
+const taken = V => { const s = new Set([0]); for (const m of mates) { if (m.pas && m.car === V) s.add(m.pas.i); if (m.want && carOf(whoIs(m.want[0])) === V) s.add(m.want[1]); } if (me.pas && me.car === V) s.add(me.pas.i); return s; };
+const freeSeat = V => { const t = taken(V); return SEATS[V.k].findIndex((_, i) => !t.has(i)); };
+const lifts = look => { for (const m of mates) { const V = carOf(m); if (V && V.v.length() < 3 && V.U.y > .8 && freeSeat(V) > 0) look(V, 'seat'); } }; // cars you could get into, for ride()
+const sitDown = (V, o, i) => { me.car = V; me.pas = { o, i, ry: V.ry }; V.back = i > 1 && V.k === 0; Object.assign(me, { vx: 0, vy: 0, vz: 0, boom: 0, looked: -9, jump: null }); hero.visible = false; };
+const unseat = m => { m.pas = null; m.car = null; };
+const turfed = V => { // the driver has got out, left, or gone in the river: so have you
+  const { o } = me.pas, there = mates.includes(o), vel = me.pas.vel, sp = vel ? vel.length() : 0; if (me.act) { const d = V.door; me.act = null; if (d) { d.a = d.to = 0; doors.add(d); } }
+  if (V.y < -.9) { me.car = me.pas = null; const q = go(V.x, V.z); Object.assign(me, { x: q[0], z: q[1], y: 0, vx: 0, vy: 0, vz: 0, cy: 1.68, boom: 0, ground: true, safe: [q[0], q[1]] }); me.face = me.yaw + PI; driveUI(); engine(0, 0, 0); if (there) say('Straight in the river!'); return; }
+  if (sp > 5) { const now = V.v.clone(); V.v.copy(vel); bail(); V.v.copy(now); if (there) say(o.name + ' bailed out!'); } else { getOut(true); if (there) say(o.name + ' has got out, so you have too'); }
+};
+const ridden = dt => { // each frame as a passenger, once the vehicle has moved
+  const P = me.pas, V = me.car; if (carOf(P.o) !== V) return turfed(V);
+  if (mates.some(m => m.pas && m.car === V && m.pas.i === P.i && idOf(m) < myId())) { const i = freeSeat(V); if (i < 1) { getOut(true); say('That seat\'s taken'); return; } P.i = i; } // two of you went for the same seat
+  const A = me.act; if (A) { if (V.v.length() < 2) return; if (A.kind === 'in' && A.path.length) { me.act = null; me.car = me.pas = null; hero.visible = me.third; me.boom = A.boom ?? me.boom; driveUI(); say(P.o.name + ' drove off without you'); return; } endAct(); driveUI(); if (!me.third) { me.yaw = V.ry - PI / 2; me.pitch = -.04; } } // they set off while you were climbing in
+  Object.assign(me, { x: V.x, z: V.z, y: Math.max(0, V.y), vx: V.v.x, vz: V.v.z }); if (V.puppet) { V.f = V.v.dot(V.F); V.wheels = V.y - Math.max(0, floorAt(V.x, V.z, V.y + .5)) < .3 ? 4 : 0; }
+  (P.vel ||= new V3()).copy(V.v); const v = Math.abs(V.f), was = P.v ??= v; P.gas = lerp(P.gas || 0, clamp((v - was) / Math.max(dt, 1e-3) / 4, 0, 1), 1 - Math.exp(-dt * 5)); P.v = v; const r0 = P.ry; P.ry = V.ry;
+  if (V.puppet) { P.slow = lerp(P.slow ?? v, v, 1 - Math.exp(-dt * 9)); if (P.slow - v > 3.5 && T0 - (P.bang ?? -9) > .6) { P.bang = T0; me.shake = Math.max(me.shake || 0, Math.min(.16, (P.slow - v) * .018)); thud(.1); } } // you feel it when they hit something
+  if (ed.on || shot || !me.on) return; engine(v, P.gas, 0); if (V.dash) { V.dash.visible = !me.third; V.dash.wheel.rotation.z = (V.st || 0) * 1.9; } carCam(V, v, r0, dt, SEATS[V.k][P.i]);
+};
+// ---------- everyone else's seats ----------
+const seated = (m, s) => { // a remote player who says they're in somebody's vehicle; true once they've been dealt with
+  m.want = Array.isArray(s.q) ? s.q : null; const p = Array.isArray(s.p) ? s.p : null, o = p && whoIs(p[0]), V = o && o !== m && carOf(o); if (!V || !SEATS[V.k][p[1]]) { if (m.pas) { if (carOf(m.pas.o) === me.car && me.car) say(m.name + ' got out'); unseat(m); } return false; }
+  if (m.car && !m.pas) return false; if (!m.pas && V === me.car) say(m.name + (o === me ? ' got in with you' : ' got in')); m.pas = { o, i: p[1] }; m.car = V; return true;
+};
+const carried = m => { // carried by the vehicle they're in
+  const V = m.car; if (carOf(m.pas.o) !== V) { if (m.puppet) unseat(m); else hopOut(m, true); return; } Object.assign(m, { x: V.x, z: V.z, y: Math.max(0, V.y), vx: V.v.x, vz: V.v.z, face: V.ry + PI / 2 });
+};
+const sitIn = (m, o) => { const V = carOf(o), i = V ? freeSeat(V) : -1; if (i < 1 || m.car) return false; m.car = V; m.pas = { o, i }; return true; }; // a stand-in gets in with somebody
+// The bodies are solid shapes made to be seen from outside, so from the back seats and the top deck you get a plain interior to look out of instead.
+const cabinOf = V => {
+  if (V.cabin) return V.cabin; const b = new Batch(), col = '#' + C(V.col).getHexString(), dark = '#2c2f36', rail = (x0, y0, x1, y1, z, c) => b.geo(new T.BoxGeometry(Math.hypot(x1 - x0, y1 - y0), .06, .05).rotateZ(Math.atan2(y1 - y0, x1 - x0)), mat4((x0 + x1) / 2, (y0 + y1) / 2, z), c), both = f => { f(-1); f(1); };
+  if (V.k === 0) {
+    b.box(1.42, .84, 0, 1, .1, 1.6, col).box(-.53, 1.4, 0, 1.75, .04, 1.48, col).box(-1.62, .92, 0, .45, .03, 1.5, '#23262b').box(-.4, .34, 0, 2.6, .03, 1.5, '#1b1d21');
+    both(s => { b.box(0, .34, s * .8, 3.7, .6, .04, col).box(-.37, .94, s * .74, .1, .47, .04, col).box(-1.2, .94, s * .74, .1, .47, .04, col).box(-.42, .4, s * .38, .14, .6, .5, dark).box(-.42, 1, s * .38, .09, .13, .24, dark); rail(.95, .94, .32, 1.42, s * .74, col); rail(-1.84, .94, -1.38, 1.42, s * .74, col); });
+  } else if (V.k === 1) {
+    b.box(2.1, .98, 0, .75, .08, 1.8, col).box(-.68, 2.13, 0, 3.45, .05, 1.84, col).box(-2.4, .45, 0, .06, 1.72, 1.8, col).box(-.3, .45, 0, 4.2, .03, 1.8, '#1b1d21');
+    both(s => { b.box(0, .45, s * .91, 4.8, .73, .04, col).box(-1.6, 1.15, s * .91, 1.65, 1, .04, col).box(.33, 1.15, s * .91, .1, 1, .04, col).box(.35, .5, s * .42, .15, .85, .55, dark).box(.35, 1.4, s * .42, .1, .16, .26, dark); rail(1.75, 1.15, 1.05, 2.15, s * .91, col); });
+  } else {
+    const red = '#b81c24'; b.box(0, 2.45, 0, 8.9, .05, 2.3, '#3a3d44').box(0, 4.3, 0, 9, .05, 2.35, '#d8d4cc').box(4.48, 2.5, 0, .05, .45, 2.35, red).box(4.48, 3.95, 0, .05, .36, 2.35, red).box(-4.48, 2.5, 0, .05, 1.85, 2.35, red).box(4.4, 3.1, 0, .035, .035, 2.2, '#e9c53a');
+    both(s => { b.box(0, 2.5, s * 1.17, 8.9, .5, .04, red).box(0, 3.9, s * 1.17, 8.9, .42, .04, red); for (const x of [-4.4, -2.6, -.4, 1.8, 4.42]) b.box(x, 3, s * 1.17, .1, .92, .05, red); for (const x of [3.95, 2.95, 1.95, .95, -.05, -1.05]) b.box(x, 2.5, s * .68, .1, .82, .85, '#27497c').box(x, 3.32, s * .68, .11, .04, .85, '#e9c53a'); });
+  }
+  const m = new T.Mesh(b.build(), propMat); m.visible = false; V.g.add(m); return V.cabin = m;
+};
+let cabV = null;
+const cabin = () => { // swap the interior in and out
+  const V = me.pas && me.car && !me.act && !me.third && !ed.on && !shot && (V => V.k === 2 || V.k < 2 && me.pas.i > 1)(me.car) ? me.car : null; if (V === cabV) return;
+  if (cabV) { cabV.body.visible = true; if (cabV.cabin) cabV.cabin.visible = false; } if (V) { cabinOf(V).visible = true; V.body.visible = false; } cabV = V;
+};
+
 // ---------- sound (made in the browser) ----------
 let ac, out, hush, quiet = false;
 const sound = ctx => { if (ac && !ctx) return; try { motor = voices = null; ac = ctx || new (self.AudioContext || self.webkitAudioContext)(); out = ac.createGain(); out.gain.value = quiet ? 0 : .5; out.connect(ac.destination); hush = ac.createBuffer(1, ac.sampleRate * 4, ac.sampleRate); const d = hush.getChannelData(0); let b = 0; for (let i = 0; i < d.length; i++) { b = b * .97 + (Math.random() * 2 - 1) * .06; d[i] = b * Math.min(1, i / 9000, (d.length - i) / 9000); } const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = hush; s.loop = true; f.type = 'lowpass'; f.frequency.value = 420; g.gain.value = .3; s.connect(f).connect(g).connect(out); s.start(); } catch (e) { ac = null; } };
@@ -2204,7 +2273,7 @@ const hear = dt => {
   if (!voices) { street = ac.createDynamicsCompressor(); street.threshold.value = -22; street.ratio.value = 5; street.connect(out); voices = Array.from({ length: EARS.voices }, makeVoice); }
   const away = c => Math.hypot(c.x - ex, 1 - ey, c.z - ez), silent = ed.on && ed.frozen || !me.on;
   if ((pickAt -= dt) < 0) { // hand the voices to the nearest vehicles; whoever has one keeps it unless they're clearly further off
-    pickAt = .15; const held = new Map(voices.filter(v => v.c).map(v => [v.c, v])), want = new Set([...cars, ...mates.filter(m => m.car).map(m => m.car)].map(c => [away(c) - (held.has(c) ? 5 : 0) - (c.mate ? 15 : 0), c]).filter(q => q[0] < EARS.far).sort((a, b) => a[0] - b[0]).slice(0, EARS.voices).map(q => q[1]));
+    pickAt = .15; const held = new Map(voices.filter(v => v.c).map(v => [v.c, v])), want = new Set([...cars, ...mates.filter(m => m.car && !m.pas && m.car !== me.car).map(m => m.car)].map(c => [away(c) - (held.has(c) ? 5 : 0) - (c.mate ? 15 : 0), c]).filter(q => q[0] < EARS.far).sort((a, b) => a[0] - b[0]).slice(0, EARS.voices).map(q => q[1]));
     for (const v of voices) if (v.c && !want.has(v.c)) { v.c = null; v.rest = .25; v.all.gain.setTargetAtTime(0, t, .05); }
     for (const c of want) if (!held.has(c)) { const v = voices.find(v => !v.c && v.rest <= 0); if (!v) break; Object.assign(v, { c, d: away(c), dv: 0, gas: 0, v: pace(c), fresh: true }); }
   }
@@ -2286,10 +2355,10 @@ function tick(dt) {
   const still = ed.on && ed.frozen; T0 += dt; U.time.value = T0; if (!ed.on) { moveDoors(dt); hour = (hour + dt / 55) % 24; } light(); if (!still) { paintSignals(T0); moveCars(dt, T0); moveTrains(dt); }
   if (ed.on) { ed.tick(dt); focus.x = cam.position.x; focus.z = cam.position.z; }
   else if (me.on && !shot) {
-    if ((fi.st || fi.m) && (me.act || me.rag || me.car)) fightOff(); if (lk.p && (me.act || me.rag || me.car)) { lockTo(null); lk.had = false; lk.box = 0; lockMark(); } if (me.act) act(dt); else if (me.rag) ragdoll(dt); else if (me.car) drive(dt); else walk(dt); wrecks(dt); focus.x = me.x; focus.z = me.z;
+    if ((fi.st || fi.m) && (me.act || me.rag || me.car)) fightOff(); if (lk.p && (me.act || me.rag || me.car)) { lockTo(null); lk.had = false; lk.box = 0; lockMark(); } if (me.act) act(dt); else if (me.rag) ragdoll(dt); else if (me.car) { if (!me.pas) drive(dt); } else walk(dt); wrecks(dt); focus.x = me.x; focus.z = me.z;
     if (frames % 6 === 0) { mini(); const u = fade ? null : use(), s = u && u.s ? (isTouch ? u.s : 'E  ' + u.s) : ''; if (s !== hintWas) { hintWas = s; $('hint').hidden = !s; $('hint').textContent = s; } let p, best = 190; for (const q of PLACES) { const d = Math.hypot(q.x - me.x, q.z - me.z); if (d < best) { best = d; p = q; } } if (p && p.n !== here) { here = p.n; if (!me.fly) say(p.n); } }
   } else if (!shot) { const a = calm ? .35 : .35 + Math.sin(T0 * .03) * .25, w = innerWidth > 900 ? 1 : 0; cam.position.set(LX - Math.sin(a) * 430 + 60, 150, LZ + Math.cos(a) * 470); cam.lookAt(LX - 150 * w, 10 - 70 * (1 - w), LZ - 60); }
-  netTick(dt); if (!still) { moveMates(dt); movePeds(dt); } // after the vehicles, so people react to where those really are
+  netTick(dt); if (!still) { moveMates(dt); if (me.pas) ridden(dt); movePeds(dt); } cabin(); // after the vehicles, so people react to where those really are
   hear(dt); const p = cam.position; aimSun(me.on || shot ? p.x : LX, p.y, me.on || shot ? p.z : LZ); sky.position.copy(p);
   if (frames % 12 === 0) for (const t of tiles) { const d = Math.hypot(t.x - p.x, t.z - p.z); t.o.visible = d < t.far * (ed.on && !t.pair ? 2.2 : 1) + (t.grow || 0) && d >= t.from; }
   const n = U.night.value; if (n > .02 && frames % 3 === 0) { const q = []; for (const l of lamps) { const d = (l.x - p.x) ** 2 + (l.z - p.z) ** 2; if (d < 1600) q.push([l, d]); } q.sort((a, b) => a[1] - b[1]); bulbs.forEach((b, i) => { const l = q[i]; b.intensity = l ? n * 34 * (1 - smooth(14, 38, Math.sqrt(l[1]))) : 0; if (l) b.position.set(l[0].x, 4.9, l[0].z); }); } else if (n <= .02) bulbs.forEach(b => b.intensity = 0);
@@ -2302,6 +2371,6 @@ function loop(now) {
 const hot = self.claude?.hot; hot?.snapshot?.(() => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, hour, on: me.on, fly: me.fly, third: me.third, zoom: me.zoom }));
 const ready = d => { if (d && typeof d.x === 'number') { me.x = d.x; me.y = d.y; me.z = d.z; me.yaw = d.yaw; me.pitch = d.pitch; hour = d.hour; me.fly = !!d.fly; me.cy = me.y + 1.68; flyUI(); if (d.zoom) me.zoom = d.zoom; if (d.third) person(true); if (d.on) start(); } $('go').disabled = false; $('go').textContent = 'Start walking'; requestAnimationFrame(loop); };
 hot?.ready ? hot.ready(ready) : ready(hot?.data);
-self.riverview = { FAR, farP, codeOf, wear, JK, rival, onMe, memOf, punchMe, punchMate, takePunch, wallop, fromGuest, fromHost, spar: SPAR, mates, MATE, join, leave, hopIn, hopOut, buddy, drv, feet, BOT, SHARE, relocate, DRIVE, net, NETW, netV, hostGame, stopHosting, joinGame, leaveGame, snapFor, stateOf, sound, EARS, voices: () => voices, hear, honk, heardAt, engine, look, lk, LOCK, lockHold, lockTo, lockDir, sparring, fi, dodge: sidestep, DODGE, hop, dodgy, blocking, MIND, mind, witness, recall, driverOut, eject, knock, findBlocks, sees, rejoin, towards, MOVES, BRAWL, attack, fpG, hearts: () => arms, ed, objs, solidsAt: near, PED, pedHit, pedFall, pedJoints, pm, ragStart, ragEnd, struckBy, bail, RAG, heroJoints, enterCar, leaveCar, doorOf, doors, seatOf, GAIT, gait, legIK, legs, heroIn, blocks: typeof blocks === 'undefined' ? [] : blocks, KIND, scene, unsolid, RAMPS, rampUp, loose, flying, makeRide, upright, floorAt, letGo, parked, left, near, pushOut, dry, boxOf, SPEC, getIn, getOut, ride, hero, cam, camBlocked, person, me, cars, peds, keys, tick, gl, start, use: doUse, G, X, Z, at, bl, trees, map, time: h => hour = h, view: (x, y, z, a, b, c) => { shot = true; hero.visible = false; cam.position.set(x, y, z); cam.lookAt(a, b, c); }, free: () => { shot = false; }, get hour() { return hour; } };
+self.riverview = { SEATS, carOf, freeSeat, sitIn, idOf, canUse: use, scrap, unsolid, FAR, farP, codeOf, wear, JK, rival, onMe, memOf, punchMe, punchMate, takePunch, wallop, fromGuest, fromHost, spar: SPAR, mates, MATE, join, leave, hopIn, hopOut, buddy, drv, feet, BOT, SHARE, relocate, DRIVE, net, NETW, netV, hostGame, stopHosting, joinGame, leaveGame, snapFor, stateOf, sound, EARS, voices: () => voices, hear, honk, heardAt, engine, look, lk, LOCK, lockHold, lockTo, lockDir, sparring, fi, dodge: sidestep, DODGE, hop, dodgy, blocking, MIND, mind, witness, recall, driverOut, eject, knock, findBlocks, sees, rejoin, towards, MOVES, BRAWL, attack, fpG, hearts: () => arms, ed, objs, solidsAt: near, PED, pedHit, pedFall, pedJoints, pm, ragStart, ragEnd, struckBy, bail, RAG, heroJoints, enterCar, leaveCar, doorOf, doors, seatOf, GAIT, gait, legIK, legs, heroIn, blocks: typeof blocks === 'undefined' ? [] : blocks, KIND, scene, unsolid, RAMPS, rampUp, loose, flying, makeRide, upright, floorAt, letGo, parked, left, near, pushOut, dry, boxOf, SPEC, getIn, getOut, ride, hero, cam, camBlocked, person, me, cars, peds, keys, tick, gl, start, use: doUse, G, X, Z, at, bl, trees, map, time: h => hour = h, view: (x, y, z, a, b, c) => { shot = true; hero.visible = false; cam.position.set(x, y, z); cam.lookAt(a, b, c); }, free: () => { shot = false; }, get hour() { return hour; } };
 }
 }

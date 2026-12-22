@@ -1,6 +1,6 @@
 // ---------- other players: people sharing this world. Stand-ins for now (riverview.buddy); a network connection drives them later ----------
 const MATE = { cols: ['#2f6fd0', '#2e9a4a', '#e0a21a', '#8a3fc4', '#e06a1a', '#19a0a8', '#d0408a'], keep: 60, tag: 120, show: 170 }; // jacket colours; metres within which nothing near another player gets recycled; how far off you can see their name and them
-const NONE = [], drv = () => { if (!mates.length && !netV.size) return me.car ? [me.car] : NONE; const l = me.car ? [me.car] : []; for (const m of mates) if (m.car) l.push(m.car); for (const V of netV.values()) l.push(V); return l; }; // (on a guest, the host's wrecks count too) // every vehicle someone is driving
+const NONE = [], drv = () => { const mine = me.car && !me.pas; if (!mates.length && !netV.size) return mine ? [me.car] : NONE; const l = mine ? [me.car] : []; for (const m of mates) if (m.car && !m.pas) l.push(m.car); for (const V of netV.values()) l.push(V); return l; }; // (on a guest, the host's wrecks count too) // every vehicle someone is driving
 const feet = () => { const l = me.on && !me.car ? [me] : []; for (const m of mates) if (!m.car) l.push(m); return l; }; // every player on foot
 const avPath = o => { const p = []; while (o && o !== hero) { p.unshift(o.parent.children.indexOf(o)); o = o.parent; } return p; }, avAt = (r, p) => p.reduce((o, i) => o.children[i], r);
 const recolour = (root, col) => { // their own jacket colour, so you can tell players apart
@@ -29,7 +29,7 @@ const join = (o = {}) => { // another player arrives
     ctl: { vx: 0, vz: 0, jump: false, drive: { go: 0, steer: 0, hand: false } }, puppet: !!o.puppet, bot: o.bot || null, mate: true, on: true, f: { m: null, t: 0, st: 0, n: -1 }, box: 0, lx: 0, lz: 1, slip: [0, 0, 0], hurt: null };
   m.av = makeAvatar(col); m.tag = tagOf(name, col); mates.push(m); return m;
 };
-const leave = m => { const i = mates.indexOf(m); if (i < 0) return; forget(m); if (m.car) { if (m.puppet && !net.host) { scrap(m.car); m.car = null; } else hopOut(m, true); } scene.remove(m.av.root); m.av.root.traverse(o => { if (o.userData.own) o.geometry.dispose(); }); scene.remove(m.tag); m.tag.material.map.dispose(); m.tag.material.dispose(); mates.splice(i, 1); };
+const leave = m => { const i = mates.indexOf(m); if (i < 0) return; forget(m); if (m.pas) unseat(m); if (m.car) { if (m.puppet && !net.host) { scrap(m.car); m.car = null; } else hopOut(m, true); } scene.remove(m.av.root); m.av.root.traverse(o => { if (o.userData.own) o.geometry.dispose(); }); scene.remove(m.tag); m.tag.material.map.dispose(); m.tag.material.dispose(); mates.splice(i, 1); };
 const hopIn = (m, k = 0, col, ry = m.face - PI / 2) => { // into a vehicle: a kind (0 car, 1 van, ...) brings a fresh one, or one left behind
   if (m.car) return m.car; let V;
   if (typeof k === 'object') { V = k; const j = left.indexOf(V); if (j >= 0) { left.splice(j, 1); unsolid(V.b); V.b = null; upright(V); } else return null; }
@@ -40,7 +40,7 @@ const hopOut = (m, force) => { // out of the vehicle, on whichever side there's 
   const V = m.car; if (!V) return true; const moving = V.v.length() > 4; if (!force && moving) return false; const w = SPEC[V.k].w / 2 + .6, l = V.len / 2 + .7; let spot;
   for (const [a, c] of [[0, w], [0, -w], [-l * .6, w], [-l * .6, -w], [l * .6, w], [l * .6, -w], [-l, 0], [l, 0]]) { const [x, z] = loc(V.x, V.z, V.ry, a, c), y = floorAt(x, z, V.y + .5); if (y > -1 && near(x, z).every(q => q.y0 > y + 1.7 || q.y1 <= y + .45 || !pushOut(q, x, z, .36))) { spot = [x, z, y]; break; } }
   if (!spot && !force) return false; if (!spot) spot = [V.x, V.z, Math.max(0, V.y)];
-  m.car = null; V.mate = null; V.from = m.id; V.fromAt = T0; if (moving || V.wheels < 3) letGo(V); else park(V); Object.assign(m, { x: spot[0], z: spot[1], y: spot[2], vx: 0, vy: 0, vz: 0, face: V.ry + PI / 2, ground: true }); return true;
+  const pas = m.pas; m.car = m.pas = null; if (!pas) { V.mate = null; V.from = m.id; V.fromAt = T0; if (moving || V.wheels < 3) letGo(V); else park(V); } Object.assign(m, { x: spot[0], z: spot[1], y: spot[2], vx: 0, vy: 0, vz: 0, face: V.ry + PI / 2, ground: true }); if (pas && moving && spot[2] < 1) mateFall(m, { v: [V.v.x * .9, 1, V.v.z * .9], legs: 1 }); return true;
 };
 const bump = (m, nx, nz) => { // keep another player out of walls, cars, the river and other people (your own hit(), for them)
   for (let pass = 0; pass < 2; pass++) for (const b of near(nx, nz)) { if (m.y >= b.y1 - .45 || m.y + 1.75 <= b.y0) continue; const p = pushOut(b, nx, nz, .38); if (p) [nx, nz] = p; }
@@ -60,12 +60,13 @@ const stride = (m, dt) => { // walking, running and jumping, from what they want
   const v = Math.hypot(m.vx, m.vz); if (v > .4) m.face = turn(m.face, Math.atan2(m.vx, m.vz), 1 - Math.exp(-dt * 10)); gait(m.gait, m.ground ? v : 0, dt, .87);
 };
 const steady = (m, dt) => { // at the wheel
+  if (m.pas) return carried(m);
   const V = m.car; if (!m.puppet) { const under = physics(V, dt, m.ctl.drive); if (under) { splash(V); m.car = null; scrap(V); const q = go(...V.dryAt); Object.assign(m, { x: q[0], z: q[1], y: 0, vx: 0, vy: 0, vz: 0, ground: true }); return; } }
   if (!m.puppet) { if ((V.U.y < .45 || V.wheels < 3) && V.v.length() < 1 && V.w.length() < 1) { V.bad = (V.bad || 0) + dt; if (V.bad > 1.8) upright(V, V.x, V.z); } else V.bad = 0; }
   Object.assign(m, { x: V.x, z: V.z, y: Math.max(0, V.y), vx: V.v.x, vz: V.v.z, face: V.ry + PI / 2 }); V.glow.visible = U.night.value > .01 && !V.broken[0]; V.lights.forEach((o, i) => o.visible = !V.broken[i]); if (V.dash) V.dash.visible = false;
 };
 const dress = (m, dt) => { // their body and name, drawn where they are (your third-person pose, for them)
-  const av = m.av, d = Math.hypot(m.x - cam.position.x, m.z - cam.position.z), show = !m.car && d < MATE.show; av.root.visible = show; m.tag.visible = d < MATE.tag; m.tag.position.set(m.x, m.rag ? m.rag.p[0].y + 1.1 : m.car ? Math.max(0, m.car.y) + SPEC[m.car.k].h + .8 : m.y + 2.2, m.z); if (!show) return; if (m.rag) { heroSkin(m.rag.p, av); m.limp = true; return; } if (m.limp) { m.limp = false; heroRest(av, m.face); }
+  const av = m.av, d = Math.hypot(m.x - cam.position.x, m.z - cam.position.z), show = !m.car && d < MATE.show; av.root.visible = show; m.tag.visible = d < MATE.tag && !(m.car && m.car === me.car); m.tag.position.set(m.x, m.rag ? m.rag.p[0].y + 1.1 : m.car ? Math.max(0, m.car.y) + SPEC[m.car.k].h + .8 + (m.pas ? m.pas.i * .42 : 0) : m.y + 2.2, m.z); if (!show) return; if (m.rag) { heroSkin(m.rag.p, av); m.limp = true; return; } if (m.limp) { m.limp = false; heroRest(av, m.face); }
   const Gt = m.gait; if (!Gt.legs) return; const e = k => 1 - Math.exp(-dt * k), v = Math.hypot(m.vx, m.vz), air = !m.ground, run = Gt.r * Gt.amp, P = m.pose, k = e(12), acc = clamp(((v - (P.v ?? v)) / Math.max(dt, 1e-3)) * .02, -.12, .12); P.v = v;
   P.tilt = lerp(P.tilt, run * .17 + Gt.amp * .03 + acc, e(6)); P.air = lerp(P.air, air ? 1 : 0, k); P.run = lerp(P.run, run, k);
   av.root.position.set(m.x, m.y + .95, m.z); av.heroIn.position.y = -.95 + (Gt.pel - .88) * (1 - P.air); av.root.rotation.set(P.tilt, m.face, 0);
@@ -86,7 +87,8 @@ const chaseIn = (m, t, gap) => { // drive after something: along the way it went
 };
 const think2 = (m, dt) => { // the stand-in's choices
   const b = m.bot, c = m.ctl; b.t = (b.t || 0) + dt;
-  if (b.mode === 'follow') {
+  const chauffeur = me.pas?.o === m; if (b.mode === 'follow' && !chauffeur) {
+    if (m.pas) return; if (me.car && !me.pas && !m.car && !b.own && me.car.v.length() < 3 && Math.hypot(me.x - m.x, me.z - m.z) < 12 && sitIn(m, me)) return; // ride with you if there's room, or follow in their own car
     if (me.car && !m.car) { if (Math.hypot(me.x - m.x, me.z - m.z) < 40) hopIn(m, me.car.k > 2 ? me.car.k : 0, null, me.car.ry); else { c.vx = c.vz = 0; return; } }
     if (!me.car && m.car) { if (m.car.v.length() < 2) hopOut(m); else { m.ctl.drive = { go: -clamp(m.car.f / 3, -1, 1), steer: 0, hand: true }; return; } }
     if (m.car) return chaseIn(m, me.car, BOT.carGap);
@@ -94,7 +96,7 @@ const think2 = (m, dt) => { // the stand-in's choices
     const dx = tx - m.x, dz = tz - m.z, d = Math.hypot(dx, dz) || 1; if (Math.hypot(me.x - m.x, me.z - m.z) > BOT.far) { const a = me.yaw; Object.assign(m, { x: me.x + Math.sin(a) * 6, z: me.z + Math.cos(a) * 6, y: me.y, vx: 0, vz: 0 }); return; } // left behind: catch up out of sight
     const you = Math.hypot(me.vx, me.vz), sp = d > 6 ? GAIT.run : d > 1.2 ? Math.max(GAIT.walk * .8, you * 1.15) : d > .4 ? you : 0; c.vx = dx / d * sp; c.vz = dz / d * sp; return;
   }
-  if (b.mode === 'drive') { if (!m.car) hopIn(m, b.k ?? 0); let l = b.lead; if (!l || !cars.includes(l) || Math.hypot(l.x - m.x, l.z - m.z) > 70) l = b.lead = leadCar(m.car, cars); if (!l) { m.ctl.drive = { go: 0, steer: 0, hand: true }; return; } return chaseIn(m, l, BOT.carGap); }
+  if (b.mode === 'drive' || chauffeur) { if (!m.car) hopIn(m, b.k ?? 0); let l = b.lead; if (!l || !cars.includes(l) || Math.hypot(l.x - m.x, l.z - m.z) > 70) l = b.lead = leadCar(m.car, cars); if (!l) { m.ctl.drive = { go: 0, steer: 0, hand: true }; return; } return chaseIn(m, l, BOT.carGap); }
   if (m.car) { hopOut(m, true); return; } // wander
   let p = b.lead; if (!p || p.rag || p.flee > 0 || Math.hypot(p.x - m.x, p.z - m.z) > 30) p = b.lead = peds.filter(q => !q.rag && !q.foe && !q.mood && !q.trail && Math.hypot(q.x - m.x, q.z - m.z) < 60).sort((a, q) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(q.x - m.x, q.z - m.z))[0];
   if (!p) { c.vx = c.vz = 0; return; } const dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz) || 1, sp = d > 8 ? GAIT.run : d > 3.5 ? GAIT.walk * 1.15 : d > 2.5 ? Math.min(GAIT.walk, p.va || 0) : 0; c.vx = dx / d * sp; c.vz = dz / d * sp;
