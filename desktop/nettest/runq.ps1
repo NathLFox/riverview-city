@@ -1,0 +1,4 @@
+# does the host's app really quit when its window closes with a guest connected?
+$t = $PSScriptRoot; $d = Split-Path $t; $exe = "$d\node_modules\electron\dist\electron.exe"; $env:RV_TIMEOUT = "70"; $ps = @()
+foreach ($a in @(@("h", "hostq"), @("g", "guestq"))) { Remove-Item "$t\$($a[1]).json" -ErrorAction SilentlyContinue; $env:RV_PROFILE = $a[0]; $env:RV_SELFTEST = "$t\$($a[1]).json"; $env:RV_SCRIPT = "$t\$($a[1]).js"; $ps += Start-Process -FilePath $exe -ArgumentList "`"$d`"" -PassThru; Start-Sleep 2 }
+$n = 0; while (-not (Test-Path "$t\guestq.json") -and $n -lt 60) { Start-Sleep 1; $n++ }; Start-Sleep 4; $ps[0].Refresh(); "host quit: $($ps[0].HasExited) window: '$(if (-not $ps[0].HasExited) { $ps[0].MainWindowTitle })'"; if (-not $ps[0].HasExited) { $null = taskkill /PID $ps[0].Id /T /F }

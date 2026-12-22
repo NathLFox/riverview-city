@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Riverview City 1996</title>
-<meta name="claude:search" content="Riverview City, a first-person 3D British city set in 1996 that you walk around in the browser, an open-world walking simulator built from a top-down map. Explore the City Centre, Old Town, docks, industrial estate, parks and suburbs along a winding river, with left-hand traffic, red buses, trains on viaducts, pedestrians and day and night. Includes a clickable map, a lift up Civic Tower, first or third person view, flying, cars, vans and buses you can steal and drive, supercars and hypercars, high-speed crashes, stunt ramps and jumps, and touch controls. Also has a world editor: a separate fly-around view where houses, walls, lamp posts, post boxes and other objects can be moved, turned, resized, copied or removed, with undo and saved changes.">
+<meta name="claude:search" content="Riverview City, a first-person 3D British city set in 1996 that you walk around in the browser, an open-world walking simulator built from a top-down map. Explore Romsley, Branschurch Town, Copperworth Docks, Rushbury Industrial, parks and suburbs along a winding river, with left-hand traffic, red buses, trains on viaducts, pedestrians and day and night. Includes a clickable map, a lift up Civic Tower, first or third person view, flying, cars, vans and buses you can steal and drive, supercars and hypercars, high-speed crashes, stunt ramps and jumps, and touch controls. Also has a world editor: a separate fly-around view where houses, walls, lamp posts, post boxes and other objects can be moved, turned, resized, copied or removed, with undo and saved changes.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,600&family=Barlow:wght@400;600&display=swap">
 <style>
 :root{color-scheme:light;--blue:#17191d;--ink:#f3f1ea;--red:#c9222a;--plate:#17191d;--edge:#f3f1ea}
@@ -26,7 +26,7 @@ dt{font-weight:600;color:#fff}dd{color:#d2d0c8}dd{margin:0}
 #clock{position:fixed;top:14px;right:14px;padding:10px 16px 8px;display:flex;gap:12px;align-items:center}
 #clock b{font:700 24px/1 "Barlow Condensed","Arial Narrow",Arial;font-variant-numeric:tabular-nums;min-width:56px}
 #time{width:130px;height:32px;accent-color:var(--red);margin:0}
-#tools{position:fixed;top:14px;left:14px;display:flex;gap:8px}
+#tools{position:fixed;top:14px;left:14px;display:flex;flex-wrap:wrap;gap:8px;max-width:calc(100% - 270px)}#snd{display:flex;align-items:center;border-radius:6px;background:var(--blue);box-shadow:0 3px 12px #0005}#tools #bsnd{box-shadow:none;padding-right:10px;min-width:92px}#vol{width:92px;height:32px;margin:0 14px 0 0;accent-color:var(--red)}
 #tools button{box-shadow:0 3px 12px #0005}
 #mini{position:fixed;right:14px;bottom:14px;width:168px;height:168px;padding:0;overflow:hidden;background:var(--plate);box-shadow:0 0 0 3px var(--plate),0 0 0 5px var(--edge),0 6px 24px #0008}
 #mini canvas{width:100%;height:100%;display:block}
@@ -59,21 +59,22 @@ dt{font-weight:600;color:#fff}dd{color:#d2d0c8}dd{margin:0}
 .editing #toast{top:auto;bottom:120px}#edsel{display:flex;flex-direction:column}#edsel[hidden]{display:none}
 @media(max-width:760px),(max-height:560px){#edhelp{display:none}}@media(max-width:760px){#edbar{top:78px;max-width:calc(100% - 28px)}#edbar button{padding:0 12px}#edside{top:auto;bottom:10px;right:10px;left:10px;width:auto;max-height:38%}.editing #toast{bottom:42%}#edacts{order:-1;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:12px}#edname,#edkind{order:-2}}
 @media(min-width:641px){.third #hint{bottom:20px}.driving #hint{bottom:92px}}
-@media(max-width:640px){#tools{top:78px}#toast{top:136px}#mini{width:112px;height:112px}#jump,#bpunch{bottom:146px}#block{bottom:228px}#time{width:84px}#clock{padding-inline:12px;gap:8px}#tools{gap:6px}#tools button{padding-inline:8px}#mapbox button{font-size:12px;padding-inline:5px;min-height:28px}#toast{font-size:19px}}
+@media(max-width:640px){#tools{top:78px;max-width:calc(100% - 28px)}#toast{top:188px}#tools #bsnd{min-width:0;padding-right:8px}#mini{width:112px;height:112px}#jump,#bpunch{bottom:146px}#block{bottom:228px}#time{width:84px}#clock{padding-inline:12px;gap:8px}#tools{gap:6px}#tools button{padding-inline:8px}#mapbox button{font-size:12px;padding-inline:5px;min-height:28px}#toast{font-size:19px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.padsel{outline:4px solid #ffc21a!important;outline-offset:2px;z-index:2}.pad,.pad *{cursor:none!important}
 </style></head><body>
 <canvas id="view" aria-label="3D view of Riverview City"></canvas>
 <main id="intro" class="plate">
 <h1>RIVERVIEW<i>CITY</i></h1>
 <p id="sub">A great British city • 1996</p>
 <p>Follow the river from the docks to the suburbs. Take the lift up Civic Tower for the view, or catch the metro across town.</p>
-<dl id="keys"><dt>W A S D</dt><dd>Walk</dd><dt>Mouse</dt><dd>Look around</dd><dt>Shift, Space</dt><dd>Run, jump (dodge in a fight)</dd><dt>E</dt><dd>Steal a car, get out, use the lift</dd><dt>In a car</dt><dd>W A S D drive, Space handbrake, H horn</dd><dt>Click</dt><dd>Punch, three in a row for a combo</dd><dt>Right click</dt><dd>Hold to lock on to someone</dd><dt>M</dt><dd>Map, with quick travel</dd><dt>V</dt><dd>Third person, scroll to zoom</dd><dt>F, B</dt><dd>Fly, edit the world</dd><dt>[ and ]</dt><dd>Change the time of day</dd></dl>
+<dl id="keys"><dt>W A S D</dt><dd>Walk</dd><dt>Mouse</dt><dd>Look around</dd><dt>Shift, Space</dt><dd>Run, jump (dodge in a fight)</dd><dt>E</dt><dd>Steal a car, get out, use the lift</dd><dt>In a car</dt><dd>W A S D drive, Space handbrake, H horn</dd><dt>Click</dt><dd>Punch, three in a row for a combo</dd><dt>Right click</dt><dd>Hold to lock on to someone</dd><dt>M</dt><dd>Map, with quick travel</dd><dt>V</dt><dd>Third person, scroll to zoom</dd><dt>F, B</dt><dd>Fly, edit the world</dd><dt>[ and ]</dt><dd>Change the time of day</dd><dt>- and +</dt><dd>Change the volume</dd></dl>
 <button id="go" disabled>Building the city…</button>
 </main>
 <div id="hurt"></div><i id="lockon" hidden></i>
 <div id="hud" hidden>
 <div id="dot"></div>
-<div id="tools"><button id="bmap">Map</button><button id="bview">Third person</button><button id="bfly" aria-pressed="false">Fly</button><button id="bsnd" aria-pressed="true">Sound on</button><button id="bed">Edit world</button></div>
+<div id="tools"><button id="bmap">Map</button><button id="bview">Third person</button><button id="bfly" aria-pressed="false">Fly</button><div id="snd"><button id="bsnd" aria-pressed="true">Sound on</button><input id="vol" type="range" min="0" max="100" step="5" value="100" aria-label="Volume"></div><button id="bed">Edit world</button></div>
 <button id="mini" aria-label="Open the map"><canvas id="mc" width="336" height="336"></canvas></button>
 <div id="speed" class="plate" hidden><b id="mph">0</b> mph<span><i id="hp"></i></span></div>
 <button id="hint" hidden></button>

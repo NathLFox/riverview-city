@@ -25,7 +25,7 @@ try {
   const shots = [['1-spawn', 766, 427, 8.2, -1.42, .05, 15.4], ['2-centre', 606, 428, 8.5, 1.4, .12, 13], ['3-oldtown', 985, 500, -3, .05, .16, 10], ['4-docks', 1150, 190, 6, .9, .16, 9], ['5-westridge', 113, 250, 7, 0, .05, 11], ['6-park', 265, 460, 0, 1.2, .03, 15], ['7-industrial', 200, 825, 8, 1.4, .1, 12], ['8-oakridge', 1096, 850, 6, .3, .05, 14], ['9-night', 520, 428, 8.5, -1.5, .08, 20.5], ['10-tower', 422, 533, -7.6, -1.1, -.2, 17.2, 68], ['11-bridge', 443, 300, 0, 0, .05, 17], ['12-crescent', 1087, 530, 0, -1.2, .04, 18.1], ['13-meadow', 690, 800, 0, .4, .04, 16]];
   for (const [n, ...a] of shots) if (all || want.includes(n)) { await at(...a); await frames(30); await snap(n); }
   if (all || want.includes('14-air')) { await ev('riverview.time(13);riverview.view(riverview.X(668),1150,riverview.Z(510)+30,riverview.X(668),0,riverview.Z(510))'); await frames(16); await snap('14-air'); await ev('riverview.view(riverview.X(1000),260,riverview.Z(860),riverview.X(820),0,riverview.Z(430))'); await frames(16); await snap('15-air2'); await ev('riverview.view(riverview.X(900),170,riverview.Z(330),riverview.X(1150),0,riverview.Z(130))'); await frames(16); await snap('16-air3'); await ev('riverview.free()'); }
-  if (all || want.includes('map')) { await ev("document.getElementById('bmap').click()"); await frames(3); await snap('17-map'); await ev("[...document.querySelectorAll('#mapbox button')].find(b=>b.textContent==='Old Town').click()"); await faded(); console.log('travel', await ev("(()=>{const r=riverview;return [r.me.x/1.7+668,r.me.z/1.7+510].map(v=>v.toFixed(0))+''})()"));
+  if (all || want.includes('map')) { await ev("document.getElementById('bmap').click()"); await frames(3); await snap('17-map'); await ev("[...document.querySelectorAll('#mapbox button')].find(b=>b.textContent==='Branschurch Town').click()"); await faded(); console.log('travel', await ev("(()=>{const r=riverview;return [r.me.x/1.7+668,r.me.z/1.7+510].map(v=>v.toFixed(0))+''})()"));
     await cmd('Emulation.setDeviceMetricsOverride', { width: 390, height: 780, deviceScaleFactor: 2, mobile: true }); await ev("dispatchEvent(new Event('resize'));document.getElementById('touch').hidden=false;1"); await frames(30); await snap('18-phone'); await ev("document.getElementById('bmap').click()"); await frames(3); await snap('19-phone-map'); console.log('overflow', await ev('document.documentElement.scrollWidth')); await ev("document.getElementById('mapx').click()"); await cmd('Emulation.clearDeviceMetricsOverride'); await ev("dispatchEvent(new Event('resize'))"); }
   if (all || want.includes('checks')) {
     await at(606, 428, 8.5, 1.4, .12, 13); await frames(40); console.log('street ms/frame', await ev('new Promise(r=>{let n=0,t=performance.now();const f=()=>++n<120?requestAnimationFrame(f):r(((performance.now()-t)/120).toFixed(1));f()})'), await ev('JSON.stringify(riverview.gl.info.render)'));
@@ -56,6 +56,11 @@ try {
   if (want.some(w => w.startsWith('w-'))) await (await import('./mind2-test.mjs')).default({ cmd, ev, snap, frames, sleep, want });
   if (want.some(w => w.startsWith('m-'))) await (await import('./mind-test.mjs')).default({ cmd, ev, snap, frames, sleep, want });
   if (want.some(w => w.startsWith('r-'))) await (await import('./seats-test.mjs')).default({ ev, snap, sleep, want });
+  if (want.includes('pad')) await (await import('./pad-test.mjs')).default({ cmd, ev, snap, sleep, until });
+  if (want.includes('names')) await (await import('./names-test.mjs')).default({ ev, snap, sleep });
+  if (want.includes('whl')) await (await import('./wheel-test.mjs')).default({ ev, snap, sleep });
+  if (want.includes('dmg')) await (await import('./dmg-test.mjs')).default({ ev, snap, sleep });
+  if (want.includes('vol')) await (await import('./vol-test.mjs')).default({ cmd, ev, snap, sleep, until });
   if (want.includes('fleet')) await (await import('./fleet-test.mjs')).default({ cmd, ev, sleep, until });
   if (want.includes('llock')) await (await import('./lock-test.mjs')).default({ cmd, ev, snap, frames, sleep });
   if (want.includes('lpics')) await (await import('./lock-pics.mjs')).default({ cmd, ev, snap, frames });

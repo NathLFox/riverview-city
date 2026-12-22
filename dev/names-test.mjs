@@ -1,0 +1,12 @@
+// the towns' names, and the ids saved edits depend on: shootrv.mjs names
+import fs from 'node:fs';
+export default async ({ ev, snap, sleep }) => {
+  const ids = JSON.parse(await ev(`(async()=>{const e=riverview.ed;const l=(riverview.objs||[]).map(o=>o.id||'');return JSON.stringify({ids:l,labels:[...new Set((riverview.objs||[]).map(o=>o.name))],buttons:[...document.querySelectorAll('#mapbox button')].map(b=>b.textContent),text:document.documentElement.innerHTML.match(/Westridge|Riverside Park|Riverview Docks|James|City Centre|Old Town|Eastwood|Bridgeview|Meadowbrook|Oakridge/g)})})()`));
+  console.log('objects', ids.ids.length, 'without id', ids.ids.filter(i => !i).length, 'old names left', ids.text, '\nbuttons', ids.buttons.join(', ')); const f = 'dev/rv/ids.json'; if (process.env.IDS === 'save') fs.writeFileSync(f, JSON.stringify(ids.ids)); else if (fs.existsSync(f)) { const a = JSON.parse(fs.readFileSync(f, 'utf8')); console.log('ids same as before:', a.length === ids.ids.length && a.every((v, i) => v === ids.ids[i]), 'old-town ones:', ids.ids.filter(i => i.startsWith('old-town')).length, 'labels', ids.labels.filter(l => /building/.test(l)).join(', ')); }
+  await ev("document.getElementById('bmap').click()"); await sleep(400); await snap('names-map');
+  console.log('overlaps', await ev(`(()=>{const b=[...document.querySelectorAll('#mapbox button')].map(e=>[e.textContent,e.getBoundingClientRect()]),m=document.getElementById('mapbox').getBoundingClientRect(),o=[];b.forEach(([n,r],i)=>{if(r.left<m.left||r.right>m.right||r.top<m.top||r.bottom>m.bottom)o.push(n+' off the map');b.slice(i+1).forEach(([k,q])=>{if(r.left<q.right&&q.left<r.right&&r.top<q.bottom&&q.top<r.bottom)o.push(n+' x '+k)})});return JSON.stringify(o)})()`));
+  await ev("document.getElementById('mapx').click()");
+  const names = ids.buttons, bad = []; for (const n of names) { // visit every place: does the game name it when you arrive?
+    await ev(`self.heard=[];self.obs?.disconnect();self.obs=new MutationObserver(()=>heard.push(toast.textContent));obs.observe(toast,{childList:true,characterData:true,subtree:true});document.getElementById('bmap').click();[...document.querySelectorAll('#mapbox button')].find(b=>b.textContent===${JSON.stringify(n)}).click()`); await sleep(2300); const h = JSON.parse(await ev('JSON.stringify([heard,[riverview.me.x,riverview.me.z].map(Math.round)])')); if (h[0].at(-1) !== n) bad.push([n, h]);
+  } console.log('visited', names.length, 'not announced on arrival:', JSON.stringify(bad));
+};

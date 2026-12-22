@@ -1,0 +1,3 @@
+// a minimised window must not stop a shared game: each side keeps walking in a circle and watches the other
+(async () => { const r = riverview, wait = ms => new Promise(f => setTimeout(f, ms)); r.net.name = 'Hosty'; await r.hostGame(); const t0 = performance.now(); while (!r.mates.length) { if (performance.now() - t0 > 45000) return { err: 'nobody' }; await wait(100); }
+  const rows = [], c0 = r.cars.map(c => c.x); setInterval(() => { r.me.yaw += .05; r.stick.y = -1; }, 50); for (let i = 0; i < 160; i++) { await wait(250); const m = r.mates[0]; rows.push([Date.now(), m ? 1 : 0, m ? +m.x.toFixed(2) : 0]); } return { rows, still: r.mates.length, trafficMoved: r.cars.filter((c, i) => Math.abs(c.x - c0[i]) > 3).length }; })()

@@ -206,7 +206,7 @@ return { K: 1.7, CX: 668, CY: 510, W: 1335, H: 1020, FAR, banks, land, coast, ro
   pitches: [[642, 81, 62, 36, -.16], [505, 180, 54, 38, .04], [685, 759, 64, 38, 0], [700, 870, 64, 40, 0], [565, 737, 36, 24, 0]],
   tanks: [[322, 791, 10.5], [351, 791, 10], [322, 819, 10], [351, 819, 10]],
   cranes: [[1090, 99, 0], [1135, 186, .25], [1040, 70, 1.57]],
-  places: [['Riverside Park', 560, 120, 581, 90], ['Westridge Estate', 190, 230, 113, 235], ['Riverview Docks', 985, 160, 1120, 160], ['City Centre', 560, 412, 640, 435], ["St. James's Park", 230, 520, 178, 480], ['Old Town', 918, 470, 987, 500], ['Eastwood Heights', 1190, 540, 1135, 541], ['Bridgeview Industrial', 190, 765, 285, 780], ['Meadowbrook Fields', 690, 815, 690, 820], ['Oakridge Suburbs', 1090, 815, 1090, 855]],
+  places: [['Northbank Park', 560, 120, 581, 90], ['Chedminster Estate', 190, 230, 113, 235], ['Copperworth Docks', 985, 160, 1120, 160], ['Romsley', 560, 412, 640, 435], ["St. Hornham's Park", 230, 520, 178, 480], ['Branschurch Town', 918, 470, 987, 500], ['Mardy Green', 1190, 540, 1135, 541], ['Rushbury Industrial', 190, 765, 285, 780], ['Buxgreen Fields', 690, 815, 690, 820], ['Bellingate', 1090, 815, 1090, 855]],
 };
 })();
 if (typeof module !== 'undefined') module.exports = RV;

@@ -1,0 +1,1 @@
+import fs from 'node:fs'; for (const n of process.argv.slice(2)) { const j = JSON.parse(fs.readFileSync(n + '.json', 'utf8')), s = j.script || {}; for (const k of ['log', 'rows', 'pics', 'pic', 'link', 'stat', 'dt']) delete s[k]; console.log(n, JSON.stringify(j.errors), j.failed || '', JSON.stringify(s).slice(0, 800)); }

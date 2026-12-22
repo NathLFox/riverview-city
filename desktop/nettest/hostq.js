@@ -1,0 +1,2 @@
+// the host's window closes while a guest is connected: the app must quit cleanly
+(async () => { const r = riverview, w = ms => new Promise(f => setTimeout(f, ms)); r.net.name = 'Hosty'; await r.hostGame(); const t = performance.now(); while (!r.mates.length && performance.now() - t < 40000) await w(100); await w(1500); const n = r.mates.length; setTimeout(() => window.close(), 700); return { guests: n }; })()

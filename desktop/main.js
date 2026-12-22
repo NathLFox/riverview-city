@@ -21,13 +21,14 @@ else if (process.env.RV_PROFILE) app.setPath('userData', path.join(app.getPath('
 
 // ---------- playing together: the host runs a small server; guests connect to it straight from the game ----------
 let server = null, win = null, nextId = 1; const socks = new Map();
+const tell = (...a) => { if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) win.webContents.send(...a); }; // (a friend can still be connected as the window closes)
 const addrs = () => Object.values(os.networkInterfaces()).flat().filter(a => a && a.family === 'IPv4' && !a.internal).map(a => a.address);
 ipcMain.handle('net:host', (_e, port) => new Promise((ok, bad) => {
   if (server) return ok({ port: server.address().port, addrs: addrs() });
   const s = new WebSocketServer({ port, host: '0.0.0.0', maxPayload: 4 << 20 });
   s.on('listening', () => { server = s; ok({ port: s.address().port, addrs: addrs() }); });
   s.on('error', e => { if (!server) bad(String(e.code || e.message)); });
-  s.on('connection', (ws, req) => { const id = nextId++; socks.set(id, ws); ws.on('message', d => win?.webContents.send('net:msg', id, String(d))); ws.on('close', () => { socks.delete(id); win?.webContents.send('net:leave', id); }); ws.on('error', () => { }); win?.webContents.send('net:join', id, req.socket.remoteAddress); });
+  s.on('connection', (ws, req) => { const id = nextId++; socks.set(id, ws); ws.on('message', d => tell('net:msg', id, String(d))); ws.on('close', () => { socks.delete(id); tell('net:leave', id); }); ws.on('error', () => { }); tell('net:join', id, req.socket.remoteAddress); });
 }));
 ipcMain.handle('net:stop', () => { if (server) { for (const w of socks.values()) w.close(); socks.clear(); server.close(); server = null; } return true; });
 ipcMain.on('net:send', (_e, id, data) => { const w = socks.get(id); if (w && w.readyState === 1 && w.bufferedAmount < 2e6) w.send(data); });
@@ -48,12 +49,12 @@ app.whenReady().then(() => {
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
   if (test) selftest(win, test);
 });
-app.on('window-all-closed', () => app.quit());
+app.on('window-all-closed', () => { if (server) { for (const w of socks.values()) w.terminate(); server.close(); server = null; } app.quit(); });
 
 async function selftest(win, out) {
   const ev = js => win.webContents.executeJavaScript(js), wait = ms => new Promise(r => setTimeout(r, ms)), errors = [], t0 = Date.now();
   win.webContents.on('console-message', (e) => { const m = e.message ?? arguments[2]; if ((e.level ?? 0) >= 3 || e.level === 'error') errors.push(String(m).slice(0, 300)); });
-  const report = {}; const step = k => console.log('[selftest]', k, ((Date.now() - t0) / 1000).toFixed(1) + 's'); setTimeout(() => { report.failed = 'timed out'; report.errors = errors; report.webRequests = webTried; fs.writeFileSync(out, JSON.stringify(report, null, 1)); app.exit(2); }, +(process.env.RV_TIMEOUT || 90) * 1000);
+  const report = {}; let over = false; const step = k => { report.step = k; console.log('[selftest]', k, ((Date.now() - t0) / 1000).toFixed(1) + 's'); }; setTimeout(async () => { over = true; report.failed = 'timed out'; report.answers = await Promise.race([ev('JSON.stringify({hidden:document.hidden,on:self.riverview?.me.on,car:!!self.riverview?.me.car,frame:self.riverview?.gl?.info.render.frame})').catch(String), wait(3000).then(() => 'NO ANSWER')]); await wait(500); report.later = await Promise.race([ev('self.riverview?.gl?.info.render.frame').catch(String), wait(3000).then(() => 'NO ANSWER')]); report.errors = errors; report.webRequests = webTried; fs.writeFileSync(out, JSON.stringify(report, null, 1)); app.exit(2); }, +(process.env.RV_TIMEOUT || 90) * 1000);
   try {
     for (let i = 0; i < 120 && !(await ev('!!self.riverview').catch(() => false)); i++) await wait(500);
     step('loaded'); report.loadedSeconds = (Date.now() - t0) / 1000;
@@ -68,5 +69,5 @@ async function selftest(win, out) {
     if (process.env.RV_SCRIPT) { step('script'); report.script = await ev(fs.readFileSync(process.env.RV_SCRIPT, 'utf8')); } // a scenario to play out, for testing
     fs.writeFileSync(out.replace(/\.json$/, '') + '.png', (await win.webContents.capturePage()).toPNG());
   } catch (e) { report.failed = String(e && e.stack || e); }
-  report.errors = errors; report.webRequests = webTried; fs.writeFileSync(out, JSON.stringify(report, null, 1)); app.quit();
+  if (over) return; report.errors = errors; report.webRequests = webTried; fs.writeFileSync(out, JSON.stringify(report, null, 1)); app.quit();
 }

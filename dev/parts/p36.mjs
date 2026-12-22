@@ -4,7 +4,7 @@ import fs from 'node:fs';
 await import('./p35.mjs');
 let s = fs.readFileSync('city.js', 'utf8');
 const fix = (a, b, n = 1) => { const k = s.split(a).length - 1; if (k !== n) throw Error(`p36: expected ${n}, found ${k}: ${a.slice(0, 90)}`); s = s.split(a).join(b); };
-fix('// ---------- sound', fs.readFileSync('dev/parts/mates.js', 'utf8') + '\n' + fs.readFileSync('dev/parts/net.js', 'utf8') + '\n' + fs.readFileSync('dev/parts/far.js', 'utf8') + '\n' + fs.readFileSync('dev/parts/spar.js', 'utf8') + '\n' + fs.readFileSync('dev/parts/seats.js', 'utf8') + '\n// ---------- sound');
+fix('// ---------- sound', fs.readFileSync('dev/parts/mates.js', 'utf8') + '\n' + fs.readFileSync('dev/parts/net.js', 'utf8') + '\n' + fs.readFileSync('dev/parts/far.js', 'utf8') + '\n' + fs.readFileSync('dev/parts/spar.js', 'utf8') + '\n' + fs.readFileSync('dev/parts/seats.js', 'utf8') + '\n' + fs.readFileSync('dev/parts/dents.js', 'utf8') + '\n' + fs.readFileSync('dev/parts/roll.js', 'utf8') + '\n' + fs.readFileSync('dev/parts/pad.js', 'utf8') + '\n// ---------- sound');
 // the world stays alive, and gets recycled, around every player, not just you
 fix('const focus = { x: X(690), z: Z(430) }, farOff = (x, z) => Math.hypot(x - focus.x, z - focus.z),', 'const mates = [], toward = { at: null }, focus = { x: X(690), z: Z(430) }, farOff = (x, z) => { if (toward.at) return Math.hypot(x - toward.at.x, z - toward.at.z); let d = Math.hypot(x - focus.x, z - focus.z); for (const m of mates) d = Math.min(d, Math.hypot(x - m.x, z - m.z)); return d; },');
 fix('const blocks = [], unseen = (x, z) => { ', 'const blocks = [], unseen = (x, z) => { for (const m of mates) if (Math.hypot(m.x - x, m.z - z) < 60) return false; '); // nothing vanishes under another player's nose
@@ -77,5 +77,48 @@ fix("$('jump').textContent = on ? 'Brake' : 'Jump';", "$('jump').textContent = o
 fix('...mates.filter(m => m.car).map(m => m.car)]', '...mates.filter(m => m.car && !m.pas && m.car !== me.car).map(m => m.car)]');
 fix('self.riverview = { FAR,', 'self.riverview = { SEATS, carOf, freeSeat, sitIn, idOf, canUse: use, scrap, unsolid, FAR,');
 fix('if (V.shape) V.body.geometry.dispose(); };', 'if (V.shape) V.body.geometry.dispose(); V.cabin?.geometry.dispose(); };');
+// controllers, and carrying on while minimised (pad.js)
+fix("last = now; if (document.hidden) return; tick(clamp(raw, 0, .05));", "last = now; if (document.hidden) return; drawnAt = performance.now(); tick(clamp(raw, 0, .05));");
+fix("function tick(dt) {\n", "function tick(dt) {\n  if (!blind) padTick(dt);\n");
+fix("(isTouch ? u.s : 'E  ' + u.s)", "(isTouch ? u.s : (pad.on ? padName(3) : 'E') + '  ' + u.s)");
+fix("'Flying: look up and push forward' : 'Flying: Space up, C down'", "'Flying: look up and push forward' : pad.on ? 'Flying: ' + padName(0) + ' up, ' + padName(1) + ' down' : 'Flying: Space up, C down'");
+// the towns' new names (the map's own list is in map.js; editor.js still saves these buildings under their old name)
+fix("'Old Town Books'", "'Branschurch Books'"); fix("old: 'Old Town building'", "old: 'Branschurch building'"); fix('the big one at Meadowbrook', 'the big one at Buxgreen');
+// wheels that turn (wheels.js marks them on the models, roll.js turns them)
+{ const i = s.indexOf('const wheels = (b, xs, z, r) => {'), j = s.indexOf('\n', i); if (i < 0) throw Error('p36: wheels'); s = s.slice(0, i) + fs.readFileSync('dev/parts/wheels.js', 'utf8').trimEnd() + s.slice(j); }
+fix("if (this.shared) this.g = g; return g;", "if (this.wh) wheelMarks(this, g); if (this.shared) this.g = g; return g;");
+fix("disc(r, o, .27, CARBON, 18); disc(r * .76, o + .004, .05, '#2b2d32', 16);", "const smear = '#' + C(rim).clone().lerp(C('#2b2d32').clone(), .55).getHexString(); let at = b.p.length; disc(r, o, .27, CARBON, 18); wheelPart(b, at, x, r); at = b.p.length; disc(r * .76, o + .004, .05, '#2b2d32', 16);");
+fix("mat4(x, r, s * (o + .006)), rim); disc(.06", "mat4(x, r, s * (o + .006)), rim); wheelPart(b, at, x, r, smear); disc(.06");
+fix("rim: '#2f3238', // Merlin LM", "rim: '#7d828b', // Merlin LM"); // lighter, or you can't see them turn
+fix("}; return m; }, glossM = gloss();", "}; return m; }, glossM = roll(gloss());");
+fix("const paintOf = (k, o) => k > 2 ? gloss(o) : lam(o),", "const paintOf = (k, o) => roll(k > 2 ? gloss(o) : lam(o)),");
+fix("k > 2 ? glossM : lam()", "k > 2 ? glossM : roll(lam())", 2);
+fix("gl.render(scene, cam); if (ed.on) ed.draw(); frames++;", "if (!blind) { rollWheels(dt, still); gl.render(scene, cam); } if (ed.on) ed.draw(); frames++;");
+fix('V.stun = Math.max(0, V.stun - dt); let wheels = 0;', 'V.stun = Math.max(0, V.stun - dt); V.hand = !!drive?.hand; let wheels = 0;');
+// damage everyone can see (dents.js replaces the old crumple)
+{ const i = s.indexOf('const crumple = (V, pt, n, amt) => {\n'), j = s.indexOf('\n};\n', i); if (i < 0 || j < 0 || j - i > 4000) throw Error('p36: crumple'); s = s.slice(0, i) + s.slice(j + 4); }
+fix("const mine = V === me.car, d = Math.hypot(V.x - me.x, V.z - me.z); V.stun = Math.max(V.stun, Math.min(.9, dv * .07)); V.hp =", "V.stun = Math.max(V.stun, Math.min(.9, dv * .07)); if (ownsDents(V)) { V.hp =");
+fix("crumple(V, pt, n, clamp((dv - 2) * .028, .02, .42));\n", "crumple(V, pt, n, clamp((dv - 2) * .028, .02, .42)); } bang(V, dv, pt); if (V === me.car && V.hp === 0 && !V.dead) { V.dead = true; say('She\\'s had it, find another motor'); }\n};\nconst bang = (V, dv, pt) => { // the noise, sparks and glass\n  const mine = V === me.car, d = Math.hypot(V.x - me.x, V.z - me.z);\n");
+fix(" if (V.hp === 0 && !V.dead) { V.dead = true; say('She\\'s had it, find another motor'); } }\n", " }\n");
+fix("const strike = (V, B, pt, n) => { const j = contact(V, B, pt, n, .16, .3); if (j) {", "const strike = (V, B, pt, n) => { const r = ramming(V, B), j = contact(V, B, pt, n, .16, .3); if (j) { if (r) rammed(r, j / SPEC[r.O.k].m, pt, r.O === V ? n : n.clone().negate());");
+fix("o.gone = true; vanish(o); if (Math.random() < .4) alarm", "net.woke(o); o.gone = true; vanish(o); if (Math.random() < .4) alarm");
+fix("const V = makeRide(o.k, o.c, o.x, o.z, o.ry); V.lights", "const V = makeRide(o.k, o.c, o.x, o.z, o.ry); V.uid = 'k' + parked.indexOf(o); V.lights");
+fix("car = makeRide(V.k, V.c, V.x, V.z, V.ry);", "car = makeRide(V.k, V.c, V.x, V.z, V.ry); car.uid = 'k' + parked.indexOf(V);");
+fix("car.wreck = false; me.car = car;", "car.wreck = car.twin = false; car._vb = null; me.car = car;");
+fix('self.riverview = { SEATS,', 'self.riverview = { SEATS, PAD, pad, stick, padTick, ROLL, rollWheels, spinI, carI, dentBook, uidOf, struck, wake,');
+// master volume: a slider by the Sound button, and the - and + keys
+fix('let ac, out, hush, quiet = false;', "let ac, out, hush, quiet = false, vol = (() => { try { const v = parseFloat(localStorage.getItem('rv-vol')); return v >= 0 && v <= 1 ? v : 1; } catch (_) { return 1; } })(), volWas = vol || .5; // 0 to 1, remembered for next time\nconst loud = () => quiet ? 0 : .5 * vol * vol; // squared, so each step sounds like an even change");
+fix('out.gain.value = quiet ? 0 : .5; out.connect', 'out.gain.value = loud(); out.connect');
+fix("const mute = () => { quiet = !quiet; if (out) out.gain.value = quiet ? 0 : .5; $('bsnd').textContent = quiet ? 'Sound off' : 'Sound on'; $('bsnd').setAttribute('aria-pressed', !quiet); };",
+  "const volUI = () => { if (out) out.gain.setTargetAtTime(loud(), ac.currentTime, .02); $('bsnd').textContent = quiet || !vol ? 'Sound off' : 'Sound on'; $('bsnd').setAttribute('aria-pressed', !(quiet || !vol)); $('vol').value = quiet ? 0 : Math.round(vol * 100); $('vol').setAttribute('aria-valuetext', quiet || !vol ? 'Off' : Math.round(vol * 100) + '%'); };\nconst volume = v => { vol = clamp(Math.round(v * 100) / 100, 0, 1); if (vol) volWas = vol; quiet = false; try { localStorage.setItem('rv-vol', vol); } catch (_) { } volUI(); };\nconst louder = d => { if (!quiet) volume(vol + d); else if (d > 0) volume(vol || volWas); say(vol && !quiet ? 'Volume ' + Math.round(vol * 100) + '%' : 'Sound off'); };\nconst mute = () => { if (quiet || !vol) volume(vol || volWas); else { quiet = true; volUI(); } };\nvolUI(); $('vol').oninput = e => volume(e.target.value / 100); $('vol').onchange = e => e.target.blur();");
+fix("if (e.code === 'BracketLeft') hour", "if (!e.ctrlKey && !e.metaKey) { if (e.code === 'Minus' || e.code === 'NumpadSubtract') louder(-.1); if (e.code === 'Equal' || e.code === 'NumpadAdd') louder(.1); } if (e.code === 'BracketLeft') hour");
+fix('self.riverview = { SEATS,', 'self.riverview = { volume, mute, level: () => ({ vol, quiet, gain: loud(), now: out?.gain.value, running: ac?.state }), SEATS,');
+{ let h = fs.readFileSync('index.html', 'utf8'); const put = (a, b) => { if (h.split(a).length !== 2) throw Error('p36: index.html: ' + a.slice(0, 80)); h = h.replace(a, () => b); };
+  put('<button id="bsnd" aria-pressed="true">Sound on</button>', '<div id="snd"><button id="bsnd" aria-pressed="true">Sound on</button><input id="vol" type="range" min="0" max="100" step="5" value="100" aria-label="Volume"></div>');
+  put('#tools{position:fixed;top:14px;left:14px;display:flex;gap:8px}', '#tools{position:fixed;top:14px;left:14px;display:flex;flex-wrap:wrap;gap:8px;max-width:calc(100% - 270px)}#snd{display:flex;align-items:center;border-radius:6px;background:var(--blue);box-shadow:0 3px 12px #0005}#tools #bsnd{box-shadow:none;padding-right:10px;min-width:92px}#vol{width:92px;height:32px;margin:0 14px 0 0;accent-color:var(--red)}');
+  put('@media(max-width:640px){#tools{top:78px}#toast{top:136px}', '@media(max-width:640px){#tools{top:78px;max-width:calc(100% - 28px)}#toast{top:188px}#tools #bsnd{min-width:0;padding-right:8px}');
+  put('</style></head>', '.padsel{outline:4px solid #ffc21a!important;outline-offset:2px;z-index:2}.pad,.pad *{cursor:none!important}\n</style></head>');
+  put('Explore the City Centre, Old Town, docks, industrial estate, parks and suburbs', 'Explore Romsley, Branschurch Town, Copperworth Docks, Rushbury Industrial, parks and suburbs');
+  put('<dt>[ and ]</dt><dd>Change the time of day</dd>', '<dt>[ and ]</dt><dd>Change the time of day</dd><dt>- and +</dt><dd>Change the volume</dd>'); fs.writeFileSync('index.html', h); }
 { const h = (await import('node:crypto')).createHash('sha256').update(s).digest('hex').slice(0, 12); fix('%%BUILD%%', h); } // both players need the same build
 fs.writeFileSync('city.js', s); console.log('p36: other players and playing together added');

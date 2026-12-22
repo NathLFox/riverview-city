@@ -15,7 +15,7 @@ function cityEditor(W) {
     const keep = objs.filter(ob => ob.parts.every(e => e.at) && ob.parts.length + ob.verts.length + ob.meshes.length); objs.length = 0; for (const ob of keep) objs.push(ob);
     const batches = new Set(); W.headI.userData.own = W.heads;
     for (const ob of objs) { // named by kind and where it was built, so saved changes still fit if the city's code changes elsewhere
-      const base = slug(ob.name) + '@' + ob.x.toFixed(1) + ',' + ob.z.toFixed(1); let id = base, n = 2; while (byId.has(id)) id = base + '#' + n++; ob.id = id; byId.set(id, ob); ob.t = start(ob); if (ob.ramp || ob.car) ob.grounded = true;
+      const base = slug(ob.name === 'Branschurch building' ? 'Old Town building' : ob.name) /* the name it was saved under before the towns were renamed */ + '@' + ob.x.toFixed(1) + ',' + ob.z.toFixed(1); let id = base, n = 2; while (byId.has(id)) id = base + '#' + n++; ob.id = id; byId.set(id, ob); ob.t = start(ob); if (ob.ramp || ob.car) ob.grounded = true;
       for (const k of ob.clocks) ob.verts.push({ b: W.clocks, a: k * 72, z: k * 72 + 72 }); claimMeshes(ob); for (const v of ob.verts) batches.add(v.b); for (const e of ob.parts) if (e.at.length > 1) for (const a of e.at) a.tile.pair = true;
     }
     for (const b of batches) { b.o.userData.batch = b; b.owners.sort((p, q) => p.a - q.a); }
