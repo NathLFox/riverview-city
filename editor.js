@@ -59,9 +59,11 @@ function cityEditor(W) {
     if (ob.ramp) { const r = ob.ramp, s = ob.ramp0; Object.assign(r, { x: t.x, z: t.z, ry: t.ry, c: Math.cos(t.ry), s: Math.sin(t.ry), l: s.l * t.sx, h: s.h * t.sy, w: s.w * t.sz, gone: del }); }
   };
   const same = (a, b) => ['x', 'y', 'z', 'ry', 'sx', 'sy', 'sz'].every(k => Math.abs(a[k] - b[k]) < 5e-4) && !!a.del === !!b.del;
-  const isChanged = ob => ob.src ? !ob.t.del : !same(ob.t, start(ob));
+  const LOCKED = RV.locked || {}, fromSaved = v => ({ x: v.t[0], y: v.t[1], z: v.t[2], ry: v.t[3], sx: v.t[4], sy: v.t[5], sz: v.t[6], del: !!v.del });
+  const base = ob => LOCKED[ob.id] ? fromSaved(LOCKED[ob.id]) : { ...start(ob), del: !!ob.src }; // its normal place: as locked in (map.js), or as built
+  const isChanged = ob => !same(ob.t, base(ob)), moved = ob => ob.src ? !ob.t.del : !same(ob.t, start(ob));
   const roads = () => { // changed things that now stand in a road, for the traffic to steer round
-    ed.inRoad.length = 0; for (const ob of objs) if (ob.inv && !ob.del && isChanged(ob)) for (const b of ob.solids) { if (b.y0 > 1.5 || b.y1 < .4 || b.owner?.gone) continue; let hit = false; for (let u = -1; u <= 1 && !hit; u += .25) for (let v = -1; v <= 1; v += .25) if (W.at(b.x + u * b.w * b.c + v * b.d * b.s, b.z - u * b.w * b.s + v * b.d * b.c) & W.DRIVE) { hit = true; break; } if (hit) ed.inRoad.push(b); }
+    ed.inRoad.length = 0; for (const ob of objs) if (ob.inv && !ob.del && moved(ob)) for (const b of ob.solids) { if (b.y0 > 1.5 || b.y1 < .4 || b.owner?.gone) continue; let hit = false; for (let u = -1; u <= 1 && !hit; u += .25) for (let v = -1; v <= 1; v += .25) if (W.at(b.x + u * b.w * b.c + v * b.d * b.s, b.z - u * b.w * b.s + v * b.d * b.c) & W.DRIVE) { hit = true; break; } if (hit) ed.inRoad.push(b); }
   };
 
   // ---------- copies: each kind of part keeps a growing pool of spares ----------
@@ -104,10 +106,10 @@ function cityEditor(W) {
   try { Object.assign(store, JSON.parse(localStorage.getItem(LS) || '{}')); store.e ||= {}; store.dirty ||= {}; } catch (e) { }
   const keepLocal = () => { try { localStorage.setItem(LS, JSON.stringify(store)); return true; } catch (e) { return false; } };
   const good = v => v && Array.isArray(v.t) && v.t.length === 7 && v.t.every(Number.isFinite) && v.t[4] > 0 && v.t[5] > 0 && v.t[6] > 0;
-  const load = (id, v) => { // make one object match its saved record; no record means as built
-    const ob = byId.get(id); if (v && !good(v)) return false; const t = v && { x: v.t[0], y: v.t[1], z: v.t[2], ry: v.t[3], sx: v.t[4], sy: v.t[5], sz: v.t[6], del: !!v.del };
+  const load = (id, v) => { // make one object match its saved record; no record means its normal place
+    const ob = byId.get(id); if (v && !good(v)) return false; const t = v && fromSaved(v);
     if (!ob) { const src = v?.src && byId.get(v.src); if (!src || src.src) return false; copyOf(src, id, t); return true; }
-    const to = t || { ...start(ob), del: !!ob.src }; if (same(to, ob.t)) return false; ob.t = to; apply(ob); return true;
+    const to = t || base(ob); if (same(to, ob.t)) return false; ob.t = to; apply(ob); return true;
   };
   const status = msg => { const left = Object.keys(store.dirty).length; $('edsave').textContent = msg || (offline ? 'Saved in this browser' : left || flushing ? 'Saving…' : 'All changes saved'); };
   const settle = () => { roads(); W.drawMap(); if (ed.on) refresh(); };
@@ -127,7 +129,8 @@ function cityEditor(W) {
       const all = {}; for (const k in docs) Object.assign(all, docs[k]); let n = 0; for (const id of new Set([...Object.keys(all), ...Object.keys(store.e)])) { if (store.dirty[id]) continue; if (all[id]) store.e[id] = all[id]; else delete store.e[id]; if (load(id, all[id] || null)) n++; } keepLocal(); if (n) settle();
     } status(); if (Object.keys(store.dirty).length) again(100);
   };
-  for (const id in store.e) load(id, store.e[id]);
+  for (const id in LOCKED) if (!load(id, LOCKED[id]) && !LOCKED[id].firefox) console.warn('locked change not applied', id);
+  for (const id in store.e) load(id, store.e[id]); roads(); W.drawMap();
   self.claude?.use?.('db').then(db => { if (!db) return; col = db.collection('edits'); col.onSnapshot(s => { if (s.metadata.fromCache || s.metadata.hasPendingWrites) return; const docs = {}; for (const d of s.docs) docs[+d.id.slice(1)] = { ...(d.data().items || {}) }; take(docs); }, () => { offline = true; col = null; status(); }); }).catch(() => { });
 
   // ---------- undo ----------
@@ -205,7 +208,7 @@ function cityEditor(W) {
     ed.sel = made; record(made.map(ob => [ob, { ...ob.t, del: true }]));
   };
   const remove = () => { const obs = ed.sel; if (!obs.length || drag) return; ed.sel = []; each(() => ({ del: true }), obs); say(obs.length > 1 ? obs.length + ' things removed' : obs[0].name + ' removed'); };
-  const reset = (obs = ed.sel) => each(ob => ({ ...start(ob), del: !!ob.src }), obs);
+  const reset = (obs = ed.sel) => each(ob => base(ob), obs);
   const lookAt = ob => { const b = bounds(ob), c = b.getCenter(new V3()), r = clamp(b.getSize(new V3()).length() * 1.05, 5, 260); fly.to = c.clone().add(new V3(Math.sin(fly.yaw), .55, Math.cos(fly.yaw)).normalize().multiplyScalar(r)); fly.at = c; };
   const mode = m => { ed.mode = m; refresh(); };
 

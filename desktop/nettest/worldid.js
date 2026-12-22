@@ -1,0 +1,2 @@
+// is the city the same everywhere? counts, a fingerprint of every object, and what stands by the raceway's entrance
+(async () => { const r = riverview, ids = r.objs.map(o => o.id); let h = 0; for (const c of ids.join()) h = h * 31 + c.charCodeAt(0) >>> 0; return { n: ids.length, h, near: ids.filter(i => /^(terraced-house|garden-wall|hedge)@-9[012]\d\.\d,-6[34]/.test(i)), ua: navigator.userAgent.match(/(Chrome|Firefox|Electron|Edg)\/[\d.]+/g).join(' ') }; })()

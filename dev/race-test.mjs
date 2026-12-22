@@ -1,0 +1,32 @@
+// Mitchell Park Raceway: shootrv.mjs racepics | raceplay | raceids
+import fs from 'node:fs';
+const raceids = async ({ ev }) => { // nothing else in the city moved: every old object is still there, except trees on the site
+  const a = JSON.parse(fs.readFileSync('dev/rv/race-before.json', 'utf8')).objs, b = JSON.parse(await ev("JSON.stringify(riverview.objs.map(o=>[o.id,o.name,o.parts.length,o.verts.length]))")), now = new Map(b.map(q => [q[0], q])), old = new Set(a.map(q => q[0]));
+  const gone = {}, changed = [], fresh = {}; for (const q of a) { const n = now.get(q[0]); if (!n) gone[q[1]] = (gone[q[1]] || 0) + 1; else if (n[2] !== q[4] || n[3] !== q[5]) changed.push(q[0]); } for (const q of b) if (!old.has(q[0])) fresh[q[1]] = (fresh[q[1]] || 0) + 1;
+  console.log('before', a.length, 'now', b.length, '\ngone', JSON.stringify(gone), 'changed', changed.length, changed.slice(0, 5).join(), '\nnew', JSON.stringify(fresh));
+};
+const racepics = async ({ ev, snap, frames }) => {
+  await ev("document.getElementById('toast').style.display='none';riverview.time(14)");
+  const V = async (n, a, b) => { await ev(`(()=>{const r=riverview;const p=([x,y,h])=>[r.X(x),h,r.Z(y)];r.view(...p(${JSON.stringify(a)}),...p(${JSON.stringify(b)}))})()`); await frames(16); await snap('race-' + n); };
+  await V('top', [180, 100, 330], [180, 78, 0]); await V('start', [178, 5.5, 5], [120, 5, 2]); await V('pits', [150, 6, 9], [110, 20, 3]); await V('stand', [222, 11, 9], [205, 36, 3]); await V('bridge', [216, 119, 9], [208, 95, 3]); await V('gate', [128.5, 131, 3], [129.5, 100, 3]); await V('lot', [226, 118, 24], [262, 92, 0]); await V('corner', [320, 60, 16], [296, 50, 0]); await V('west', [100, 100, 12], [88, 68, 3]); await V('under', [203, 86, 2.2], [214, 106, 2.5]); await V('club', [207, 55, 4], [206, 67, 2]);
+  await ev('riverview.time(21)'); await V('night', [178, 5.5, 5], [120, 5, 2]); await ev('riverview.time(14)');
+  await ev("riverview.free();document.getElementById('bmap').click()"); await frames(4); await snap('race-map'); await ev("document.getElementById('mapx').click()");
+};
+const raceplay = async ({ ev, snap, sleep, frames }) => {
+  const t = async (n, body) => console.log(n, await ev('(async()=>{const r=riverview,m=r.me,w=ms=>new Promise(f=>setTimeout(f,ms));' + body + '})()'));
+  await t('arrive', "document.getElementById('bmap').click();[...document.querySelectorAll('#mapbox button')].find(b=>b.textContent==='Mitchell Park Raceway').click();await w(1500);return JSON.stringify([(m.x-r.X(169.5)).toFixed(1),(m.z-r.Z(20)).toFixed(1),m.y,m.yaw,document.getElementById('toast').textContent])"); await snap('race-arrive');
+  const drive = `const D=(l,o)=>{ // a simple driver: aims at a point ahead on the line
+    if(m.car){const o=m.car;r.getOut(true)} const p=l[0],q=l[4]; m.x=p.x;m.z=p.z;m.y=0; const V=r.makeRide(o.k||0,'#c4161f',p.x,p.z,Math.atan2(-(q.z-p.z),q.x-p.x)); m.car=V; r.upright(V); const n=l.length; let i=0,T=0,off=0,maxY=0,stall=0,minY=9,top=0,hit=[]; let hp=V.hp;
+    for(;T<(o.t||240);T+=1/60){ for(let k=0;k<8;k++){const a=l[(i+1)%n];if(!o.loop&&i>=n-2)break;const d=(V.x-a.x)*a.fx+(V.z-a.z)*a.fz;if(d>0)i++;else break} if(i>=(o.loop?n+2:n-3))break; const v=Math.hypot(V.v.x,V.v.z),A=l[o.loop?(i+Math.round(3+v*.35))%n:Math.min(n-1,i+Math.round((3+v*.4)*2/(l[1].s-l[0].s)))],want=Math.atan2(-(A.z-V.z),A.x-V.x);let e=want-V.ry;e=Math.atan2(Math.sin(e),Math.cos(e)); let bend=0;if(o.loop)for(let k=0;k<22;k++)bend=Math.max(bend,Math.abs(l[(i+k)%n].c));const lim=o.v||Math.min(o.fast||34,Math.sqrt(9/Math.max(bend,.004)));
+      r.keys.KeyA=e>.03;r.keys.KeyD=e<-.03;r.keys.KeyW=v<lim;r.keys.KeyS=v>lim+2;r.tick(1/60); const c=l[i%n],s=Math.abs((V.x-c.x)*c.fz-(V.z-c.z)*c.fx);off=Math.max(off,s);maxY=Math.max(maxY,V.y);minY=Math.min(minY,V.y);top=Math.max(top,v);if(V.hp<hp-.5){hit.push([i%n,+(hp-V.hp).toFixed(1),+V.y.toFixed(1)]);hp=V.hp} stall=v<.5&&T>4?stall+1:0;if(stall>240)break }
+    for(const k of ['KeyA','KeyD','KeyW','KeyS'])r.keys[k]=false; return {done:i>=(o.loop?n:n-4),at:i+'/'+n,secs:+T.toFixed(1),off:+off.toFixed(1),maxY:+maxY.toFixed(2),minY:+minY.toFixed(2),top:+(top*2.237).toFixed(0)+' mph',hp:V.hp,hit:hit.slice(0,6)}};`;
+  await t('lap, ordinary car', drive + 'return JSON.stringify(D(r.LAP,{loop:1}))'); await t('lap, Nordvik One', drive + 'return JSON.stringify(D(r.LAP,{loop:1,k:7,fast:60}))');
+  await t('over the bridge into the car park', drive + 'return JSON.stringify(D(r.ENTRY.slice(20),{v:13}))'); await t('and back out', drive + 'for(const c of r.left)c.x+=0;const l=r.ENTRY.slice(8,-14).reverse().map((q,i)=>({...q,fx:-q.fx,fz:-q.fz,s:i}));return JSON.stringify(D(l,{v:13}))'); await t('bus over the bridge', drive + 'return JSON.stringify(D(r.ENTRY.slice(20,-16),{v:9,k:2}))'); await t('bus round the track', drive + 'return JSON.stringify(D(r.LAP,{loop:1,k:2,v:8}))');
+  await t('pit lane', drive + 'return JSON.stringify(D(r.PIT.slice(6),{v:9}))'); await t('car park to pits', drive + 'return JSON.stringify(D(r.PADDOCK,{v:9}))');
+  await t('on foot', `if(m.car)r.getOut(true);m.act=null;const go=(x,z,y,tx,tz,s)=>{Object.assign(m,{x,z,y,vx:0,vz:0,vy:0,ground:true,yaw:Math.atan2(x-tx,z-tz)});let hi=0;r.keys.KeyW=true;for(let i=0;i<s*60;i++){r.tick(1/60);hi=Math.max(hi,m.y)}r.keys.KeyW=false;return {moved:+Math.hypot(m.x-x,m.z-z).toFixed(1),y:+m.y.toFixed(2),hi:+hi.toFixed(2),rag:!!m.rag}};const o={};
+    for(const [i,S] of r.STANDS.entries()){const L=(a,b)=>[S.x+a*Math.cos(S.ry)+b*Math.sin(S.ry),S.z-a*Math.sin(S.ry)+b*Math.cos(S.ry)],p=L(5.4,S.d/2+.6),q=L(5.4,-S.d/2);o['climb '+S.n]=go(...p,0,...q,9)}
+    const c=r.ENTRY.find(q=>q.s>=r.DECKAT),L=r.LAP.reduce((a,b)=>Math.hypot(b.x-c.x,b.z-c.z)<Math.hypot(a.x-c.x,a.z-c.z)?b:a);o.underBridge=go(L.x-L.fx*14,L.z-L.fz*14,0,L.x+L.fx*14,L.z+L.fz*14,16);const a=r.ENTRY.find(q=>q.s>=r.DECKAT-48),e=r.ENTRY.find(q=>q.s>=r.DECKAT);o.overBridge=go(a.x,a.z,a.h,e.x,e.z,22);o.offTheSide=go(e.x,e.z,5.8,e.x+e.fz*30,e.z-e.fx*30,4);
+    o.north=go(r.X(170),r.Z(-18),0,r.X(170),r.Z(-60),14);o.northZ=(m.z/1.7+510).toFixed(1);return JSON.stringify(o)`);
+  await t('parked', "const p=r.parked;return JSON.stringify([p.length,p.filter(q=>q.k>2).length,p.filter(q=>!Number.isFinite(q.x)).length])"); await t('frame time by the track', "r.view(r.X(170),4,r.Z(10),r.X(230),2,r.Z(30));let n=0,t=performance.now();await new Promise(f=>{const k=()=>++n<90?requestAnimationFrame(k):f();k()});const g=((performance.now()-t)/90).toFixed(1);r.free();return g");
+};
+export default { raceids, racepics, raceplay };
