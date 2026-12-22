@@ -694,18 +694,18 @@ const headI = inst(new T.SphereGeometry(.14, 8, 6), new T.MeshBasicMaterial(), h
 const paintSignals = t => { let ch = false; heads.forEach((h, i) => { const [a, g] = phase(h.n, t), on = a === h.a ? (g === 2 ? 2 : g === 1 ? 1 : 0) : 0, c = on === h.k ? 1 : 2; if (h.c === c) return; h.c = c; ch = true; headI.setColorAt(i, C((c === 1 ? ['#ff2a20', '#ffb020', '#30ff80'] : ['#3a0d0b', '#3a2a0b', '#0b3018'])[h.k])); }); if (ch) headI.instanceColor.needsUpdate = true; };
 const shell = f => { const b = new Batch(); f((pts, w, c) => { const s = new T.Shape(); pts.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); b.geo(new T.ExtrudeGeometry(s, { depth: w, bevelEnabled: false }).translate(0, 0, -w / 2), null, c); }, b); return b.build(); };
 // ---------- wheels that turn: they stay part of the bodywork, marked so the graphics card can spin them ----------
-const wheelPart = (b, from, x, y, blur) => (b.wh ||= []).push([from / 3, b.p.length / 3, x, y, blur && C(blur).clone()]); // these corners belong to the wheel at x, y; blur: the colour they smear into at speed
+const wheelPart = (b, from, x, y, blur, z = 0) => (b.wh ||= []).push([from / 3, b.p.length / 3, x, y, blur && C(blur).clone(), z]); // these corners belong to the wheel at x, y; blur: the colour they smear into at speed; z: how far out the wheel is, if it steers
 const wheelMarks = (b, g) => { // called as the shape is built
-  const n = b.p.length / 3, h = new Float32Array(n * 3), q = new Float32Array(b.c); for (const [a, e, x, y, c] of b.wh) for (let i = a; i < e; i++) { h.set([x, y, 1], i * 3); if (c) q.set([c.r, c.g, c.b], i * 3); }
+  const n = b.p.length / 3, h = new Float32Array(n * 3), q = new Float32Array(b.c); for (const [a, e, x, y, c, z] of b.wh) for (let i = a; i < e; i++) { h.set([x, y, 1 + z], i * 3); if (c) q.set([c.r, c.g, c.b], i * 3); }
   g.setAttribute('wh', new T.BufferAttribute(h, 3)); g.setAttribute('wq', new T.BufferAttribute(q, 3)); g.userData.wheel = b.wh[0][3];
 };
 const roll = m => { // teach a paint to turn the wheels. spin: x how far round, y how blurred; z, w the same for the back wheels
-  const was = Object.hasOwn(m, 'onBeforeCompile') ? m.onBeforeCompile : null, spin = m.userData.spin = { value: new T.Vector4() }; m.customProgramCacheKey = () => was ? 'roll-gloss' : 'roll-plain';
+  const was = Object.hasOwn(m, 'onBeforeCompile') ? m.onBeforeCompile : null, spin = m.userData.spin = { value: new T.Vector4() }, steer = m.userData.steer = { value: 0 }; m.customProgramCacheKey = () => was ? m.userData.matte ? 'roll-matte' : 'roll-gloss' : 'roll-plain';
   m.onBeforeCompile = (s, r) => {
-    was?.(s, r); s.uniforms.uSpin = spin; const turn = v => `if (wh.z > .5) { float wc = cos(SPIN.x), ws = sin(SPIN.x); ${v} }`;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 wh; attribute vec3 wq;\n#ifdef USE_INSTANCING\nattribute vec2 aSpin;\n#define SPIN aSpin\n#else\nuniform vec4 uSpin;\n#define SPIN (wh.x < 0. ? uSpin.zw : uSpin.xy)\n#endif' + (was ? '' : '\nuniform vec3 diffuse;'))
-      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + turn('objectNormal.xy = mat2(wc, -ws, ws, wc) * objectNormal.xy;'))
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + turn('transformed.xy = wh.xy + mat2(wc, -ws, ws, wc) * (transformed.xy - wh.xy); vColor.rgb = mix(color.rgb, wq, SPIN.y)' + (was ? '' : ' / max(diffuse, vec3(.002))') + ';')); // (wheels keep their own colour, whatever the paint)
+    was?.(s, r); s.uniforms.uSpin = spin; s.uniforms.uSteer = steer; const turn = v => `if (wh.z > .5) { float wc = cos(SPIN.x), ws = sin(SPIN.x); ${v} }`;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 wh; attribute vec3 wq;\n#ifdef USE_INSTANCING\nattribute vec2 aSpin;\n#define SPIN aSpin\n#define STEER 0.\n#else\nuniform vec4 uSpin; uniform float uSteer;\n#define STEER uSteer\n#define SPIN (wh.x < 0. ? uSpin.zw : uSpin.xy)\n#endif' + (was ? '' : '\nuniform vec3 diffuse;'))
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + turn('objectNormal.xy = mat2(wc, -ws, ws, wc) * objectNormal.xy; if (wh.z > 1.2) { float sc = cos(STEER), ss = sin(STEER); objectNormal.xz = vec2(objectNormal.x * sc + objectNormal.z * ss, objectNormal.z * sc - objectNormal.x * ss); }'))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + turn('transformed.xy = wh.xy + mat2(wc, -ws, ws, wc) * (transformed.xy - wh.xy); vColor.rgb = mix(color.rgb, wq, SPIN.y)' + (was ? '' : ' / max(diffuse, vec3(.002))') + '; if (wh.z > 1.2) { float sc = cos(STEER), ss = sin(STEER), pz = sign(position.z) * (wh.z - 1.); vec2 d = transformed.xz - vec2(wh.x, pz); transformed.xz = vec2(wh.x + d.x * sc + d.y * ss, pz + d.y * sc - d.x * ss); }')); // (wheels keep their own colour, whatever the paint)
   }; return m;
 };
 const wheels = (b, xs, z, r) => { for (const x of xs) for (const s of [-z, z]) {
@@ -767,13 +767,71 @@ KIND.push(
     body: [[-2.35, .88, .42, .8, .76], [-1.95, .97, .22, .92, .82], [-1.38, 1, .14, .99, .82], [-.55, .86, .13, .72, .77], [.5, .84, .13, .64, .7], [1.46, .99, .14, .83, .56], [2.05, .9, .16, .56, .42], [2.35, .66, .2, .34, .34]],
     glass: [[-2.2, .1, .76, .86], [-1.2, .46, .76, 1.0], [-.35, .62, .74, 1.1], [.25, .66, .69, 1.09], [.85, .64, .62, .9], [1.5, .5, .5, .58]],
     more: b => { wing(b, -2.2, 1.14, 1.9, .42, .8, CARBON); b.box(-1.5, .9, 0, 1.3, .2, .03, CARBON); pair(b, -.45, .2, .9, 1.3, .3, .04, CARBON); pair(b, -.3, .13, .97, 1.9, .05, .12, '#d9b45a'); b.box(-2.34, .42, 0, .05, .22, 1.5, CARBON).box(-2.37, .48, 0, .04, .11, .5, '#f2c83a').box(2.2, .16, 0, .34, .04, 1.5, '#d9b45a').box(-2.35, .74, 0, .05, .03, 1.5, '#ff2018'); b.box(-2.36, .62, 0, .1, .08, .22, '#c9ccd1'); } }));
+// ---------- the Formula 1 car: modelled on photographs of the 1996 Ferrari F310 (no sponsors' marks) ----------
+const F1K = 8, F1CAR = { len: 4.36, w: 2, h: 1.02, ax: [1.2, -1.66], front: [.84, .16, .325], back: [.79, .2, .33], steer: .42 }; // axles; for each end: how far out the wheel sits, half its width, its radius
+KIND.push((() => {
+  const b = new Batch(), RED = '#fff', WHITE = '#f1f0ea', BLACK = '#17181b', GOLD = '#c39a4c', YEL = '#f4c21d', DARK = '#0c0d0f'; // pure white takes the car's own paint
+  const skin = (B, st, ...a) => loft(B, st[0][0] < st.at(-1)[0] ? st : [...st].reverse(), ...a);
+  const smoothed = st => { const S = [], n = st.length; for (let i = 0; i < n - 1; i++) for (let k = 0; k < 4; k++) S.push(st[i].map((v, e) => { const a = (st[i - 1] || st[i])[e], q = st[i + 1][e], d = (st[i + 2] || st[i + 1])[e], t = k / 4; return .5 * (2 * v + (q - a) * t + (2 * a - 5 * v + 4 * q - d) * t * t + (3 * v - a - 3 * q + d) * t * t * t); })); S.push(st[n - 1]); return S; };
+  const ringAt = (st, sec, x) => { const S = smoothed(st), up = S[0][0] < S.at(-1)[0] ? 1 : -1; let i = 0; while (i < S.length - 2 && (S[i + 1][0] - x) * up < 0) i++; const t = clamp((x - S[i][0]) / (S[i + 1][0] - S[i][0]), 0, 1); return sec(S[i].map((v, e) => lerp(v, S[i + 1][e], t))); };
+  const topAt = (st, sec, x, z) => { const r = ringAt(st, sec, x), a = Math.abs(z); for (let i = r.length - 1; i; i--) if (a <= r[i - 1][0] && a >= r[i][0]) return lerp(r[i][1], r[i - 1][1], (a - r[i][0]) / (r[i - 1][0] - r[i][0] || 1)); return r[0][1]; };
+  const sideAt = (st, sec, x, y) => { const r = ringAt(st, sec, x); for (let i = 0; i < r.length - 1; i++) if (y >= r[i][1] && y <= r[i + 1][1]) return lerp(r[i][0], r[i + 1][0], (y - r[i][1]) / (r[i + 1][1] - r[i][1] || 1)); return r[0][0]; };
+  const face = (P, col) => { const g = new T.BufferGeometry(), v = []; for (let i = 1; i < P.length - 1; i++) v.push(...P[0], ...P[i], ...P[i + 1]); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); b.geo(g, null, col); };
+  const onTop = (st, sec, x0, x1, z0, z1, col, up = .009) => { const n = Math.max(1, Math.ceil(Math.abs(z1 - z0) / .05)), Y = (x, z) => [x, topAt(st, sec, x, z) + up, z], a = Math.min(x0, x1), c = Math.max(x0, x1), l = Math.min(z0, z1), d = Math.abs(z1 - z0) / n; for (let i = 0; i < n; i++) face([Y(a, l + i * d), Y(a, l + (i + 1) * d), Y(c, l + (i + 1) * d), Y(c, l + i * d)], col); };
+  const onSide = (at, x0, x1, y0, y1, col, out = .008) => { for (const s of [-1, 1]) { const P = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => [x, y, s * (at(x, y) + out)]); face(s > 0 ? P : P.reverse(), col); } };
+  const disc = (at, x, y, rx, ry, col, out) => { for (const s of [-1, 1]) { const P = Array.from({ length: 14 }, (_, i) => { const a = i / 14 * PI * 2 * s, X = x + Math.cos(a) * rx, Y = y + Math.sin(a) * ry; return [X, Y, s * (at(X, Y) + out)]; }); face(P, col); } };
+  const oval = (x, rx, rz, col, up) => { const n = 20, P = i => { const a = i / n * PI * 2, X = x + Math.cos(a) * rx, Z = Math.sin(a) * rz; return [X, topAt(tub, hull, X, Z) + up, Z]; }; for (let i = 0; i < n / 2; i++) { const a = P(i + n / 4), c = P(i + 1 + n / 4), d = P(n + n / 4 - i - 1), e = P(n + n / 4 - i); face([a, e, d, c].map(q => q), col); } }; // a badge laid over the nose
+  const rod = (p, q, t = .022, c = BLACK) => { for (const s of [-1, 1]) { const A = new V3(p[0], p[1], p[2] * s), D = new V3(q[0], q[1], q[2] * s).sub(A), L = D.length(), m = new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(new V3(1, 0, 0), D.clone().normalize())); m.setPosition(A.addScaledVector(D, .5)); b.geo(new T.BoxGeometry(L, t * .6, t * 1.4), m, c); } };
+  const plate = (pts, z, w, col) => { for (const s of [-1, 1]) { const S = new T.Shape(); pts.forEach(([x, y], i) => i ? S.lineTo(x, y) : S.moveTo(x, y)); b.geo(new T.ExtrudeGeometry(S, { depth: w, bevelEnabled: false }).translate(0, 0, s * z - w / 2), null, col); } };
+  const blade = (x, y, z, chord, t, span, tilt, col) => b.geo(new T.BoxGeometry(chord, t, span).rotateZ(tilt), mat4(x, y, z), col);
+  const slab = ([, w, yb, ys]) => [[w * .8, yb], [w, yb + .06], [w, lerp(yb, ys, .5)], [w * .98, ys - .07], [w * .8, ys - .012], [w * .4, ys], [0, ys + .006]];
+  const off = (s, cz) => ({ geo: (g, m, c) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + s * cz(p.getX(i))); b.geo(g, m, c); } });
+  // the tub: a low nose running back to the cockpit, dropping away inside it
+  const tub = [[2.125, .015, .262, .27, .275], [2.09, .065, .215, .275, .305], [2.02, .1, .19, .285, .33], [1.8, .15, .16, .34, .4], [1.3, .2, .14, .43, .5], [.85, .25, .11, .52, .595], [.5, .28, .09, .57, .635], [.34, .29, .08, .57, .6], [.22, .3, .08, .56, .3], [-.1, .3, .08, .56, .28], [-.5, .3, .08, .56, .3]]; skin(b, tub, hull, RED);
+  b.box(-.08, .43, 0, .8, .012, .4, DARK).box(.25, .43, 0, .02, .16, .36, DARK).box(-.33, .43, 0, .1, .16, .34, '#22242a'); // seat
+  // engine cover, shoulders and airbox
+  const cover = [[-.43, .315, .2, .74, .79], [-.7, .31, .16, .72, .83], [-1.1, .235, .14, .59, .74], [-1.5, .16, .15, .47, .56], [-1.9, .1, .2, .37, .42]], box = [[-.47, .1, .68, .93, 1], [-.65, .1, .68, .93, 1], [-1, .075, .6, .83, .9], [-1.45, .04, .45, .62, .68], [-1.85, .02, .34, .43, .47]];
+  skin(b, cover, hull, RED); skin(b, box, hull, RED); b.geo(new T.CylinderGeometry(.058, .058, .012, 16).scale(1, 1, 1.15).rotateZ(PI / 2).rotateX(PI / 2), mat4(-.468, .88, 0), DARK).box(-.6, 1, 0, .16, .025, .035, DARK);
+  b.box(-.415, .55, 0, .05, .2, .27, '#2a2421'); // headrest
+  const rail = [[.55, .012, .5, .57, .59], [.3, .035, .46, .61, .635], [0, .055, .42, .69, .715], [-.25, .065, .4, .745, .775], [-.5, .07, .4, .76, .79]]; for (const s of [-1, 1]) skin(off(s, () => .245), rail, hull, RED); // the high cockpit sides
+  // sidepods: tall mouths standing clear of the body, drawn in towards the back
+  const pod = [[.3, .185, .13, .55], [.2, .2, .1, .56], [-.3, .205, .07, .56], [-.8, .18, .07, .51], [-1.15, .12, .08, .42], [-1.4, .05, .1, .32]], cz = x => lerp(.4, .625, smooth(-1.4, -.35, x)), podOut = (x, y) => cz(x) + sideAt(pod, slab, x, y);
+  for (const s of [-1, 1]) { skin(off(s, cz), pod, slab, RED); skin(off(s, () => .625), [[.29, .15, .18, .51], [.306, .15, .18, .51]], slab, DARK, false); }
+  skin(b, [[.16, .27, .1, .4, .42], [-.1, .42, .08, .5, .525], [-.6, .52, .08, .5, .54], [-1.05, .38, .1, .42, .47], [-1.45, .18, .12, .33, .38]], hull, RED); // the bodywork joining them on
+  b.box(-.62, .045, 0, 2.5, .03, 1.24, BLACK).box(1, .06, 0, .9, .03, .34, BLACK).box(-1.95, .1, 0, .3, .2, .74, BLACK).box(-1.85, .2, 0, .5, .17, .16, '#2b2d32').box(-2.12, .3, 0, .05, .09, .09, '#ff2418'); // floor, diffuser, gearbox and rain light
+  plate([[1.02, .13], [1.02, .32], [.62, .33], [.62, .12]], .3, .015, RED); plate([[.72, .08], [.72, .36], [-.02, .2], [-.02, .08]], .43, .015, RED); // turning vanes and bargeboards
+  for (const s of [-1, 1]) { b.box(.3, .66, s * .4, .07, .07, .15, RED).box(.262, .67, s * .4, .006, .05, .13, '#9fb2bd'); } rod([.3, .62, .28], [.3, .68, .37], .02, RED); // mirrors
+  // front wing
+  b.box(1.98, .085, 0, .34, .022, 1.42, BLACK).box(2.12, .087, 0, .1, .026, 1.4, WHITE); for (const s of [-1, 1]) { blade(1.77, .15, s * .46, .26, .016, .48, -.42, BLACK); blade(1.63, .23, s * .46, .16, .014, .48, -.62, BLACK); } plate([[2.18, .05], [2.16, .13], [1.95, .21], [1.55, .27], [1.53, .05]], .715, .02, BLACK); plate([[1.98, .1], [1.98, .27], [1.82, .27], [1.8, .1]], .085, .018, BLACK);
+  // rear wing: striped flap, black plates with the number on
+  plate([[-1.62, .36], [-1.62, .6], [-1.72, .93], [-2.18, .93], [-2.18, .32]], .5, .02, BLACK); blade(-1.86, .82, 0, .24, .018, .98, -.12, BLACK); { const n = 22; for (let i = 0; i < n; i++) blade(-2.05, .885, (i + .5 - n / 2) * .98 / n, .2, .02, .98 / n, -.5, i < 4 || i >= n - 4 ? (i === 0 || i === n - 1 ? WHITE : '#e8431c') : i % 2 ? BLACK : WHITE); } blade(-1.95, .43, 0, .2, .02, .98, -.2, BLACK); b.box(-1.93, .3, 0, .16, .52, .02, BLACK);
+  for (const s of [-1, 1]) b.box(-1.2, .5, s * .52, .5, .012, .22, BLACK); plate([[-.95, .5], [-1.45, .5], [-1.45, .62], [-1.2, .6]], .63, .012, BLACK); // the little wings ahead of the back wheels
+  // suspension
+  for (const y of [.42, .2]) { rod([1.38, y + .02, .16], [1.22, y - .02, .7]); rod([.86, y + .04, .22], [1.18, y - .02, .7]); rod([-1.4, y, .14], [-1.64, y - .01, .62]); rod([-1.9, y, .1], [-1.68, y - .01, .62]); } rod([.98, .5, .22], [1.2, .2, .7], .026); rod([-1.45, .5, .14], [-1.66, .2, .62], .026);
+  // wheels: fat slicks on gold rims
+  const smear = '#' + C(GOLD).clone().lerp(C(DARK).clone(), .5).getHexString();
+  for (const [x, [z, h, r], turns] of [[F1CAR.ax[0], F1CAR.front, true], [F1CAR.ax[1], F1CAR.back, false]]) for (const s of [-1, 1]) {
+    const part = (f, blur) => { const a = b.p.length; f(); wheelPart(b, a, x, r, blur, turns ? z : 0); }, at = mat4(x, r, s * z), o = s * h, R = r * .63, tube = (pts, c) => b.geo(new T.LatheGeometry(pts.map(([p, q]) => new T.Vector2(p, q)), 28).rotateX(PI / 2), at, c);
+    part(() => tube([[R, -h + .02], [r * .9, -h], [r * .975, -h + .025], [r, -h + .07], [r, h - .07], [r * .975, h - .025], [r * .9, h], [R, h - .02]], '#1a1b1e')); part(() => b.geo(new T.CylinderGeometry(R, R, h * 2 - .1, 20).rotateX(PI / 2), at, DARK));
+    part(() => { for (const f of [0, PI]) for (let i = 0; i < 5; i++) { const a = f + i * .17, q = [r * .73, r * .84], P = (rad, t) => [x + Math.cos(t) * rad, r + Math.sin(t) * rad, s * (z + h) + s * .003], Q = [P(q[0], a), P(q[1], a), P(q[1], a + .11), P(q[0], a + .11)]; face(s > 0 ? Q : Q.reverse(), '#d9b21f'); } }, '#3a3420'); // the tyre maker's yellow lettering
+    part(() => { b.geo(new T.TorusGeometry(R * .96, .014, 6, 28), mat4(x, r, s * z + o * .93), GOLD); b.geo(new T.CylinderGeometry(R * .97, R * .8, .05, 24, 1, true).rotateX(PI / 2 * s), mat4(x, r, s * z + o * .8), GOLD); for (let i = 0; i < 10; i++) b.geo(new T.BoxGeometry(R * .8, .018, .02).translate(R * .52, 0, 0).rotateZ(i * PI / 5 + (i % 2 ? .12 : -.12)), mat4(x, r, s * z + o * .84), GOLD); }, smear); part(() => b.geo(new T.CylinderGeometry(.045, .045, .05, 8).rotateX(PI / 2), mat4(x, r, s * z + o * .86), '#33353a'));
+  }
+  // markings
+  const one = (x, k, put) => { put(x - .5 * k, x + .3 * k, -.13 * k, .13 * k); put(x + .3 * k, x + .5 * k, -.3 * k, .3 * k); put(x - .5 * k, x - .3 * k, .13 * k, .34 * k); }; one(1.34, .24, (x0, x1, z0, z1) => onTop(tub, hull, x0, x1, z0, z1, WHITE));
+  oval(.99, .1, .15, WHITE, .008); oval(.99, .088, .135, YEL, .011); oval(.99, .04, .07, '#d8321e', .014); onTop(tub, hull, .56, .66, -.17, .17, WHITE); for (let i = -3; i <= 3; i++) onTop(tub, hull, .575, .645, i * .045 - .011, i * .045 + .011, BLACK, .013); onTop(tub, hull, 1.66, 1.71, -.075, .075, '#24449a'); for (const [i, c] of ['#1e8a46', WHITE, '#d8321e'].entries()) onTop(tub, hull, 1.78, 1.82, -.05 + i * .033, -.017 + i * .033, c);
+  const tubS = (x, y) => sideAt(tub, hull, x, y), covS = (x, y) => sideAt(cover, hull, x, y); disc(tubS, .62, .4, .055, .075, YEL, .008); disc(tubS, .62, .4, .022, .045, DARK, .012);
+  for (let i = 0; i < 8; i++) onSide(covS, -.72 - i * .062, -.688 - i * .062, .55 - i * .011, .68 - i * .017, WHITE, .012);
+  disc(podOut, .06, .33, .125, .145, WHITE, .006); disc(podOut, .06, .33, .11, .13, YEL, .01); disc(podOut, .06, .33, .05, .06, '#d8321e', .014); onSide(podOut, -.68, -.24, .22, .3, '#24449a', .01); for (let i = 0; i < 6; i++) onSide(podOut, -.63 + i * .064, -.59 + i * .064, .24, .28, WHITE, .014); onSide(podOut, -.56, -.34, .38, .405, WHITE, .01);
+  for (const s of [-1, 1]) { const Z = s * .513, d = s; for (const [x0, x1, y0, y1] of [[-1.915, -1.885, .48, .68], [-1.95, -1.85, .455, .485], [-1.9 + (d > 0 ? -.065 : 0), -1.9 + (d > 0 ? 0 : .065), .63, .68]]) { const P = [[x0, y0, Z], [x1, y0, Z], [x1, y1, Z], [x0, y1, Z]]; face(s > 0 ? P : P.reverse(), WHITE); } b.box(-1.93, .8, s * .512, .34, .08, .006, WHITE).box(-1.93, .82, s * .516, .2, .04, .004, '#d8321e'); }
+  return { len: F1CAR.len, w: F1CAR.w, h: F1CAR.h, g: b.build() };
+})());
 // glossy paint: a painted sky for it to reflect, strongest at glancing angles
 const skyTex = canvasTex(256, 128, (g, w, h) => { const l = g.createLinearGradient(0, 0, 0, h); [[0, '#5d8fce'], [.4, '#cfe2f2'], [.49, '#ffffff'], [.5, '#5f6258'], [1, '#2a2b2c']].forEach(([a, c]) => l.addColorStop(a, c)); g.fillStyle = l; g.fillRect(0, 0, w, h); g.fillStyle = '#4b4f55'; for (let i = 0; i < 26; i++) { const t = 4 + (i * 7) % 11; g.fillRect(i * 10, h / 2 - t, 8, t); } }); skyTex.mapping = T.EquirectangularReflectionMapping;
-const gloss = o => { const m = new T.MeshPhongMaterial({ vertexColors: true, specular: 0x777777, shininess: 110, envMap: skyTex, combine: T.MixOperation, reflectivity: .6, ...o }); m.onBeforeCompile = s => { // only the white parts take the paint colour; wheels, glass and plates keep their own
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vPaint;').replace('#include <color_vertex>', '#include <color_vertex>\nvPaint = step(.999, min(color.r, min(color.g, color.b))); vColor.rgb = mix(color.rgb, vColor.rgb, vPaint);');
+const gloss = (o, matte) => { const m = new T.MeshPhongMaterial({ vertexColors: true, specular: 0x777777, shininess: 110, envMap: skyTex, combine: T.MixOperation, reflectivity: .6, ...o }); if (matte) m.userData.matte = true; m.onBeforeCompile = s => { // only the white parts take the paint colour; wheels, glass and plates keep their own
+    if (matte) s.fragmentShader = s.fragmentShader.replace('#include <specularmap_fragment>', '#include <specularmap_fragment>\nspecularStrength *= .1 + .9 * vPaint;'); /* tyres and bare carbon don't shine */ s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vPaint;').replace('#include <color_vertex>', '#include <color_vertex>\nvPaint = step(.999, min(color.r, min(color.g, color.b))); vColor.rgb = mix(color.rgb, vColor.rgb, vPaint);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPaint;').replace('#include <color_fragment>', 'diffuseColor.rgb = mix(vColor.rgb, diffuse * vColor.rgb, vPaint);');
-    s.fragmentShader = s.fragmentShader.replace('#include <envmap_fragment>', 'specularStrength *= .12 + .88 * pow(1. - abs(dot(normalize(vViewPosition), normal)), 2.5);\n#include <envmap_fragment>'); }; return m; }, glossM = roll(gloss());
-const paintOf = (k, o) => roll(k > 2 ? gloss(o) : lam(o)), SHINE = [['#c3121c', '#f2c01a', '#c3121c', '#e9e6df'], ['#f39a12', '#5b1f86', '#b9d40f', '#17181c'], ['#aab3bb', '#0f3a2a', '#1b2d5c'], ['#ff6a13', '#d9dcdf', '#1a3fa0'], ['#e9ecef', '#1aa6b8', '#7a0f1e']], shade = (k, i) => SHINE[k - 3][i % SHINE[k - 3].length];
+    s.fragmentShader = s.fragmentShader.replace('#include <envmap_fragment>', 'specularStrength *= .12 + .88 * pow(1. - abs(dot(normalize(vViewPosition), normal)), 2.5);\n#include <envmap_fragment>'); }; return m; }, glossM = roll(gloss()), matteM = roll(gloss({}, true));
+const paintOf = (k, o) => roll(k > 2 ? gloss(o, k === F1K) : lam(o)), SHINE = [['#c3121c', '#f2c01a', '#c3121c', '#e9e6df'], ['#f39a12', '#5b1f86', '#b9d40f', '#17181c'], ['#aab3bb', '#0f3a2a', '#1b2d5c'], ['#ff6a13', '#d9dcdf', '#1a3fa0'], ['#e9ecef', '#1aa6b8', '#7a0f1e'], ['#d3121b']], shade = (k, i) => SHINE[k - 3][i % SHINE[k - 3].length];
 parked.forEach((p, i) => { p.k = i % 9 || (RAMPS.show && i >= parked.length - 7) ? 0 : 1; p.b.owner = p; p.len = KIND[p.k].len; if (p.k) p.c = pick(['#f0eee8', '#f0eee8', '#27497c']); });
 { // one of each near where you start, then more dotted about, mostly in the smarter parts of town
   const swap = (p, k, i) => { const K = KIND[k], b = p.b; p.k = k; p.c = shade(k, i); p.len = K.len; b.w = K.len / 2; b.d = K.w / 2; b.y1 = K.h; }, SX = X(766), SZ = Z(427) + 8, free = parked.slice(0, RAMPS.show ? -7 : undefined).filter(p => !p.k), D = p => Math.hypot(p.x - SX, p.z - SZ);
@@ -786,7 +844,10 @@ own(4713, () => { // race-day visitors, and a few fast ones outside the garages.
   [3, 6, 4, 7, 5, 3].forEach((k, i) => { const p = loc(PITS.x, PITS.z, PITS.ry + PI, (i * 2 + 1 - 6.5) * 6.4 + 8, PITS.d / 2 + 2.6); stand(p[0], p[1], PITS.ry + PI / 2, k, shade(k, i)); });
   [-22, -14, 6, 14, 30].forEach((a, i) => { const p = loc(PITS.x, PITS.z, PITS.ry, a, PITS.d / 2 - 4); stand(p[0], p[1], PITS.ry + (i % 2 ? PI : 0), 1, ['#f0eee8', '#c4161f', '#1f5a3c', '#f0eee8', '#27497c'][i]); });
 });
-KIND.forEach((K, k) => k !== 2 && chunk(K.g, k > 2 ? glossM : roll(lam()), parked.filter(p => p.k === k), { far: 380 }));
+own(4714, () => { // the one and only: outside the open garage in the middle of the pit lane. Added after every other parked car, so they all keep their numbers
+  const ry = PITS.ry + PI / 2, [x, z] = loc(PITS.x, PITS.z, PITS.ry + PI, 1.5 * 6.4 + 8, PITS.d / 2 + 2.6), K = KIND[F1K]; OBJ('Formula 1 car', x, z, ry, () => { const p = { m: mat4(x, 0, z, ry), c: SHINE[F1K - 3][0], x, z, ry, k: F1K, len: K.len }; p.b = solid(x, z, K.len, K.w, K.h, -1, ry); p.b.owner = p; parked.push(p); }, { car: true });
+});
+KIND.forEach((K, k) => k !== 2 && chunk(K.g, k === F1K ? matteM : k > 2 ? glossM : roll(lam()), parked.filter(p => p.k === k), { far: 380 }));
 const cars = [], nodeOf = (e, d) => d ? e.a : e.b, armIn = (e, d) => nodeOf(e, d).arms.find(a => a.e === e && a.dir === 1 - d);
 const lineAt = (e, d) => e.len - e.trim[1 - d] - (e.hold ? e.hold[1 - d] : 0); // where a car waits at the end of a street
 for (const e of G.edges) e.hold = [0, 0];
@@ -802,7 +863,7 @@ const squeeze = c => { // no luck at random: take the nearest free stretch of st
   Object.assign(c, best, { v: 4, turn: null, idle: 0, ...CALM }); choose(c);
 };
 for (let i = 0; i < 96; i++) { const k = i < 7 ? 2 : i < 18 ? 1 : i % 7 === 4 ? [3, 4, 5, 6, 3, 7, 4, 5, 6, 7, 3, 4][(i - 18) / 7 | 0] : 0, c = { k, len: KIND[k].len, max: rr(.85, 1.1), col: k > 2 ? shade(k, i) : k === 2 ? '#ffffff' : k ? pick(['#f0eee8', '#f0eee8', '#8f1f28', '#27497c']) : pick(CARC), x: 0, z: 0, ry: 0 }; let ok = false; for (let t = 0; t < 6 && !ok; t++) ok = drop(c, 0); if (!ok) squeeze(c); { c.i = cars.filter(o => o.k === k).length; cars.push(c); } }
-const carI = KIND.map((K, k) => { const o = inst(K.g, k > 2 ? glossM : roll(lam()), cars.filter(c => c.k === k).map(c => ({ m: new T.Matrix4(), c: c.col }))); o.frustumCulled = false; return o; });
+const carI = KIND.map((K, k) => { const o = inst(K.g, k === F1K ? matteM : k > 2 ? glossM : roll(lam()), cars.filter(c => c.k === k).map(c => ({ m: new T.Matrix4(), c: c.col }))); o.frustumCulled = false; return o; });
 const clM = new T.MeshBasicMaterial({ vertexColors: true }), carL = inst((() => { const b = new Batch(); for (const z of [-.6, .6]) b.box(.02, .58, z, .06, .16, .32, '#fff'); return b.build(); })(), clM, cars.map(() => ({ m: new T.Matrix4() })), false, false), carT = inst((() => { const b = new Batch(); for (const z of [-.62, .62]) b.box(-.02, .7, z, .06, .18, .3, '#ff2018'); return b.build(); })(), clM, cars.map(() => ({ m: new T.Matrix4() })), false, false); carL.frustumCulled = carT.frustumCulled = false;
 const beamM = addM({ color: 0xfff0c8 }), beam = inst(new T.PlaneGeometry(11, 5).rotateX(-PI / 2).translate(5, .07, 0), beamM, cars.map(() => ({ m: new T.Matrix4() })), false, false); beam.frustumCulled = false;
 const agree = (c, o) => !o.turn || o.turn.from === c.e || (c.bend < 2 && o.turn.bend < 2 && o.turn.face[0] * Math.cos(c.ry) - o.turn.face[1] * Math.sin(c.ry) < -.8); // may these two use a junction together?
@@ -1051,7 +1112,7 @@ const PLACES = M.places.map(([n, x, y, gx, gy, yaw]) => ({ n, yaw, lx: x, ly: y,
 const say = s => { $('toast').textContent = s; $('toast').classList.add('on'); clearTimeout(say.t); say.t = setTimeout(() => $('toast').classList.remove('on'), 2800); };
 const jumpTo = f => { if (fade) return; fade = true; $('fade').classList.add('on'); setTimeout(() => { getOut(true); ragEnd(); f(); me.vy = me.vx = me.vz = 0; me.face = me.yaw + PI; me.boom = 0; me.cy = me.y + 1.68; $('fade').classList.remove('on'); fade = false; }, 380); };
 const use = () => { // what E does here
-  if (me.act || me.rag) return null; if (me.car) return { s: Math.abs(me.car.f) < 1.5 ? 'Get out' : 'Bail out', f: () => Math.abs(me.car.f) < 1.5 ? leaveCar() : bail(), now: true }; const r = ride(), take = r && { s: r.from === 'seat' ? 'Get in with ' + r.o.name : (r.from === 'left' ? 'Drive this ' : 'Steal this ') + SPEC[r.V.k].n, f: () => enterCar(r), now: true }; if (r && r.g < 1.2) return take;
+  if (me.act || me.rag) return null; if (me.car) return { s: Math.abs(me.car.f) < 1.5 ? 'Get out' : 'Bail out', f: () => Math.abs(me.car.f) < 1.5 ? leaveCar() : bail(), now: true }; const r = ride(), take = r && { s: r.from === 'seat' ? 'Get in with ' + r.o.name : (r.from === 'left' || r.from === 'net' ? 'Drive this ' : 'Steal this ') + SPEC[r.V.k].n, f: () => enterCar(r), now: true }; if (r && r.g < 1.2) return take;
   const tw = (a, y, b) => { const p = new V3(TOWER[0] + a, y, TOWER[1] + b); return TOWER.ob.D ? p.applyMatrix4(TOWER.ob.D) : p; }, top = tw(0, 68, 0), foot = tw(0, 0, 14.5), to = (p, o) => Object.assign(me, { x: p.x, y: p.y, z: p.z }, o); if (!TOWER.ob.del && me.y > top.y - 8 && me.y < top.y + 8 && Math.hypot(me.x - top.x, me.z - top.z) < 15) return { s: 'Take the lift down', f: () => to(tw(0, 0, 16.5), { yaw: PI, pitch: 0 }) };
   if (!TOWER.ob.del && Math.abs(me.y - foot.y) < 3 && Math.hypot(me.x - foot.x, me.z - foot.z) < 5) return { s: 'Take the lift up', f: () => { to(tw(8.6, 68, -7.4), { yaw: -1, pitch: -.14, fly: false }); flyUI(); } };
   const ms = new V3(METRO[0], 0, METRO[1] + 3); if (METRO.ob.D) ms.applyMatrix4(METRO.ob.D); if (!METRO.ob.del && Math.abs(me.y - ms.y) < 3 && Math.hypot(me.x - ms.x, me.z - ms.z) < 7) return { s: 'Catch the metro', f: () => map(true), now: true };
@@ -1131,23 +1192,24 @@ const person = (v = !me.third) => { me.third = v; me.boom = 0; me.side = 0; if (
 // ---------- vehicles as real bodies: weight, spin, suspension and crashes ----------
 const SPEC = [{ n: 'car', w: 1.66, h: 1.45, top: 38, acc: 9, m: 1, cg: .5, eye: [-.1, 1.2, .36] }, { n: 'van', w: 1.86, h: 2.2, top: 31, acc: 6.5, m: 1.7, cg: .7, eye: [.85, 1.8, .42] }, { n: 'bus', w: 2.4, h: 4.4, top: 22, acc: 4, m: 7, cg: 1.15, eye: [4.65, 2.2, .6] },
   { n: 'Cavallo GT', top: 54, acc: 14, m: 1, grip: 1.3, eye: [.12, 1, .34] }, { n: 'Toro Furioso', top: 57, acc: 14.5, m: 1.1, grip: 1.3, eye: [.12, 1, .34] }, { n: 'Kestrel V12', top: 60, acc: 14, m: 1.1, grip: 1.25, eye: [.12, 1, .34] }, // supercars
-  { n: 'Merlin LM', top: 68, acc: 18, m: .9, grip: 1.45, eye: [.2, 1.02, 0] }, { n: 'Nordvik One', top: 76, acc: 22, m: .95, grip: 1.6, eye: [.15, 1, 0] }]; // hypercars, driven from the middle
-SPEC.forEach((S, k) => { if (k > 2) Object.assign(S, { w: KIND[k].w, h: KIND[k].h, cg: .4, fast: true }); });
+  { n: 'Merlin LM', top: 68, acc: 18, m: .9, grip: 1.45, eye: [.2, 1.02, 0] }, { n: 'Nordvik One', top: 76, acc: 22, m: .95, grip: 1.6, eye: [.15, 1, 0] },
+  { n: 'Cavallo F310', top: 94, acc: 33, m: .75, grip: 2.5, aero: .8, down: 40, turn: 2.4, eye: [-.1, .83, 0] }]; // the Formula 1 car. aero: how much more grip the wings give it at 60 metres a second; down: how hard they press it onto the road by then (gravity is 13) // hypercars, driven from the middle
+SPEC.forEach((S, k) => { if (k > 2) Object.assign(S, { w: KIND[k].w, h: KIND[k].h, cg: k === F1K ? .28 : .4, fast: true }); });
 const GRAV = 13, UP = new V3(0, 1, 0), v1 = new V3(), v2 = new V3(), v3 = new V3(), v4 = new V3(), v5 = new V3(), qt = new T.Quaternion(), qu = new T.Quaternion();
 const boxOf = V => ({ x: V.x, z: V.z, w: V.len / 2, d: SPEC[V.k].w / 2, c: Math.cos(V.ry), s: Math.sin(V.ry) });
 const gapTo = V => { const b = boxOf(V), dx = me.x - V.x, dz = me.z - V.z; return Math.hypot(Math.max(0, Math.abs(dx * b.c - dz * b.s) - b.w), Math.max(0, Math.abs(dx * b.s + dz * b.c) - b.d)); };
 const left = [], loose = []; // vehicles the player has got out of, and ones knocked flying
 const ride = () => { // the nearest vehicle within reach
   if (me.fly || me.car) return null; let best = 2.2, hitV = null; const look = (V, from) => { if (Math.abs(V.x - me.x) > 9 || Math.abs(V.z - me.z) > 9 || Math.abs((V.y || 0) - me.y) > 1) return; const g = gapTo(V); if (g < best) { best = g; hitV = { V, from, g }; } };
-  for (const p of parked) if (!p.gone) look(p, 'parked'); for (const V of left) if (V.hp > 0) look(V, 'left'); for (const c of cars) if (c.v < 4) look(c, 'traffic'); lifts(look); if (hitV?.from === 'seat') { hitV.o = mates.find(m => carOf(m) === hitV.V); hitV.i = freeSeat(hitV.V); } return hitV;
+  for (const p of parked) if (!p.gone) look(p, 'parked'); for (const V of left) if (V.hp > 0) look(V, 'left'); for (const c of cars) if (c.v < 4) look(c, 'traffic'); for (const V of netV.values()) if (V.hp > 0 && V.v.length() < 1 && V.U.y > .5) look(V, 'net'); lifts(look); if (hitV?.from === 'seat') { hitV.o = mates.find(m => carOf(m) === hitV.V); hitV.i = freeSeat(hitV.V); } return hitV;
 };
 const axes = V => { V.F.set(1, 0, 0).applyQuaternion(V.q); V.U.set(0, 1, 0).applyQuaternion(V.q); V.R.set(0, 0, 1).applyQuaternion(V.q); if (Math.abs(V.F.y) < .95) V.ry = Math.atan2(-V.F.z, V.F.x); const c = SPEC[V.k].cg; V.x = V.p.x - V.U.x * c; V.y = V.p.y - V.U.y * c; V.z = V.p.z - V.U.z * c; };
 const makeRide = (k, col, x, z, ry) => {
   const S = SPEC[k], g = new T.Group(), L = KIND[k].len, put = (geo, m, px, shade) => { const o = new T.Mesh(geo, m); o.position.x = px; o.castShadow = o.receiveShadow = !!shade; g.add(o); return o; }, body = put(KIND[k].g, paintOf(k, { color: C(col).clone() }), 0, true);
-  const lights = [put(carL.geometry, clM, L / 2), put(carT.geometry, clM, -L / 2)], glow = put(beam.geometry, beamM, L / 2); let dash = null; lights.forEach((o, i) => { lampAt(tmp, k, L, !i); o.position.set(tmp.x, tmp.y, 0); o.scale.y = tmp.z || 1; });
+  const lights = [put(carL.geometry, clM, L / 2), put(carT.geometry, clM, -L / 2)], glow = put(beam.geometry, beamM, L / 2); let dash = null; lights.forEach((o, i) => { lampAt(tmp, k, L, !i); o.position.set(tmp.x, tmp.y, 0); o.scale.y = tmp.z || 1; }); if (k === F1K) for (const o of [...lights, glow]) o.scale.setScalar(0); // no headlights on a racing car
   if (k !== 2) {
-    const b = new Batch(), [ex, ey, ez] = S.eye; b.box(ex + .86, ey - .37, 0, .5, .13, S.w - .22, '#23262b').box(ex - .1, ey - (k === 1 ? .62 : .245), 0, 1.6, .012, S.w - .2, '#2b2e34').box(ex + .62, ey - .27, ez, .06, .1, .34, '#15171a').box(ex + .585, ey - .25, ez - .07, .01, .06, .09, '#d8d4c4').box(ex + .585, ey - .25, ez + .07, .01, .06, .09, '#d8d4c4'); dash = put(b.build(), propMat, 0);
-    const w = new Batch(); w.geo(new T.TorusGeometry(.17, .017, 6, 20), null, '#111316').box(0, -.015, 0, .32, .03, .02, '#111316'); const s = new T.Mesh(w.build(), propMat), h = new T.Group(); h.position.set(ex + .5, ey - .21, ez); h.rotation.set(0, -PI / 2, 0); s.rotation.x = -.35; h.add(s); dash.add(h); dash.wheel = s; dash.visible = false;
+    const b = new Batch(), [ex, ey, ez] = S.eye, f = k === F1K; if (f) b.box(ex + .3, ey - .23, 0, .1, .03, .03, '#17181b'); else b.box(ex + .86, ey - .37, 0, .5, .13, S.w - .22, '#23262b').box(ex - .1, ey - (k === 1 ? .62 : .245), 0, 1.6, .012, S.w - .2, '#2b2e34').box(ex + .62, ey - .27, ez, .06, .1, .34, '#15171a').box(ex + .585, ey - .25, ez - .07, .01, .06, .09, '#d8d4c4').box(ex + .585, ey - .25, ez + .07, .01, .06, .09, '#d8d4c4'); dash = put(b.build(), propMat, 0);
+    const w = new Batch(); if (f) { w.box(0, -.05, 0, .2, .1, .025, '#1b1c20').box(0, .005, .014, .09, .035, .004, '#9fc27a'); for (const [x, y, c] of [[-.075, .02, '#d8321e'], [.075, .02, '#2f6fd0'], [-.075, -.03, '#f4c21d'], [.075, -.03, '#2e9a4a'], [0, -.03, '#f1f0ea']]) w.box(x, y, .014, .02, .02, .008, c); } /* the dials are on the wheel, as on the real one */ w.geo(new T.TorusGeometry(f ? .125 : .17, .017, 6, 20), null, '#111316').box(0, -.015, 0, .32, .03, .02, '#111316'); const s = new T.Mesh(w.build(), propMat), h = new T.Group(); h.position.set(ex + (f ? .31 : .5), ey - .21, ez); h.rotation.set(0, -PI / 2, 0); s.rotation.x = -.35; h.add(s); dash.add(h); dash.wheel = s; dash.visible = false;
   }
   scene.add(g); const i = S.m / 12 * 1.15, hh = S.h * .9;
   const V = { k, col, len: L, g, body, lights, glow, dash, b: null, hp: 100, st: 0, f: 0, slip: 0, stun: 0, bad: 0, still: 0, life: 0, wheels: 0, wet: 0, broken: [false, false], x, y: 0, z, ry, p: new V3(x, S.cg, z), v: new V3(), w: new V3(), q: new T.Quaternion().setFromAxisAngle(UP, ry), F: new V3(1, 0, 0), U: new V3(0, 1, 0), R: new V3(0, 0, 1), I: new V3(i * (hh * hh + S.w * S.w), i * (L * L + S.w * S.w), i * (L * L + hh * hh)), dryAt: [x, z] };
@@ -1195,7 +1257,7 @@ const rubble = dt => {
   }
 };
 // --- turning parked, waiting and passing vehicles into loose bodies, and back again
-const scrap = V => { scene.remove(V.g); V.body.material.dispose(); if (V.shape) V.body.geometry.dispose(); V.cabin?.geometry.dispose(); };
+const scrap = V => { scene.remove(V.g); V.body.material.dispose(); if (V.shape) V.body.geometry.dispose(); V.cabin?.geometry.dispose(); V.pilot?.geometry.dispose(); };
 const eject = (V, e, d, s, o) => { // the driver gets out on the kerb side and legs it
   let p = peds[0], far = -1; for (const q of peds) { const r = farOff(q.x, q.z); if (r > far) { far = r; p = q; } } const [x, z] = loc(V.x, V.z, V.ry, 0, -SPEC[V.k].w / 2 - .6);
   Object.assign(p, { rag: null, y: 0, trail: null, e, d, s: clamp(s, 1, e.len - 1), side: 1, lat: 1, cross: false, wait: false, x, z, flee: 9, ry: Math.atan2(-Math.sin(V.ry), -Math.cos(V.ry)), mood: null, mull: null, foe: false, aid: null, low: 0, mem: null, mems: null, vs: null }); if (o) driverOut(p, V, o);
@@ -1206,7 +1268,7 @@ const park = V => { // a vehicle comes to rest and becomes part of the scenery
   if (left.length > 14) { const i = left.findIndex(o => Math.hypot(o.x - me.x, o.z - me.z) > 120); if (i >= 0) { const [o] = left.splice(i, 1); unsolid(o.b); scrap(o); } }
 };
 const letGo = V => { V.still = V.life = 0; loose.push(V); if (loose.length > 12) park(loose.splice(loose.findIndex(o => o !== V), 1)[0]); return V; };
-const wake = b => { const o = b.owner; unsolid(b); if (o.g) { left.splice(left.indexOf(o), 1); o.b = null; return letGo(o); } net.woke(o); o.gone = true; vanish(o); if (Math.random() < .4) alarm(heardAt(o.x, o.z)); const V = makeRide(o.k, o.c, o.x, o.z, o.ry); V.uid = 'k' + parked.indexOf(o); V.lights.forEach(l => l.visible = false); V.glow.visible = false; V.wreck = true; return letGo(V); };
+const wake = b => { const o = b.owner; unsolid(b); if (o.g) { left.splice(left.indexOf(o), 1); o.b = null; return letGo(o); } net.woke(o); o.gone = true; vanish(o); if (o.k !== F1K && Math.random() < .4) alarm(heardAt(o.x, o.z)); const V = makeRide(o.k, o.c, o.x, o.z, o.ry); V.uid = 'k' + parked.indexOf(o) + (o.turn ? '.' + o.turn : ''); V.lights.forEach(l => l.visible = false); V.glow.visible = false; V.wreck = true; return letGo(V); };
 const relocate = c => { // the traffic car starts again in another street, and leaves this spot at once so it can't be hit twice
   let ok = false; for (let i = 0; i < 12 && !ok; i++) ok = drop(c, i < 8 ? 180 : 90);
   if (!ok) { const l = streets.filter(e => (c.k !== 2 || e.c === 1) && e.len - e.trim[0] - e.trim[1] > c.len + 4 && farOff(e.p[e.p.length >> 1][0], e.p[e.p.length >> 1][1]) > 150), e = l[Math.random() * l.length | 0]; Object.assign(c, { e, d: 0, s: e.len / 2, v: 4, turn: null, idle: 0, ...CALM }); choose(c); }
@@ -1232,23 +1294,23 @@ const physics = (V, dt, drive) => { // returns true once it has gone under water
   const S = SPEC[V.k], B = S.cg, len = V.len, r = Math.min(S.w / 2, 1), rows = Math.max(2, Math.ceil((len - 2 * r) / (r * 1.3))), n = Math.max(Math.ceil(dt * 200), Math.ceil((V.v.length() + V.w.length() * len / 2) * dt / .25)), h = dt / n, kw = S.m * 170 / 4, cw = S.m * 12.5 / 4, sag = GRAV / 170;
   V.stun = Math.max(0, V.stun - dt); V.hand = !!drive?.hand; let wheels = 0;
   for (let i = 0; i < n; i++) {
-    old.copy(V.p); V.v.y -= GRAV * h; wheels = 0;
+    old.copy(V.p); V.v.y -= GRAV * h; wheels = 0; const dn = S.down ? S.down * Math.min(1, V.v.lengthSq() / 3600) : 0; if (dn) V.v.y -= dn * h;
     if (V.U.y > .25) for (const a of [-1, 1]) for (const b of [-1, 1]) { // a spring at each wheel
-      v1.set(a * len * .31, -B, b * (S.w / 2 - .12)).applyQuaternion(V.q); const x = V.p.x + v1.x, y = V.p.y + v1.y, z = V.p.z + v1.z, g = floorAt(x, z, y), on = rampUp.on, pen = Math.min(.4, g + sag - y); if (pen <= 0) continue; wheels++;
+      v1.set(a * len * .31, -B, b * (S.w / 2 - .12)).applyQuaternion(V.q); const x = V.p.x + v1.x, y = V.p.y + v1.y, z = V.p.z + v1.z, g = floorAt(x, z, y), on = rampUp.on, pen = Math.min(dn ? .55 : .4, g + sag + dn / 170 - y); if (pen <= 0) continue; wheels++;
       nn.set(0, 1, 0); if (on) nn.set(-on.c * rampUp.slope, 1, on.s * rampUp.slope).normalize(); speedAt(V, v1, v2); const f = kw * pen - cw * v2.dot(nn); if (f > 0) push(V, v2.copy(v1), v3.copy(nn).multiplyScalar(f * h));
     }
     if (wheels > 1) { // tyres: drive, brake and grip
       const g = wheels / 4, f = V.v.dot(V.F), s = V.v.dot(V.R); let f1 = f, s1, yr = 0;
       if (drive) {
-        const { go, steer, hand } = drive, a = Math.abs(f), alive = V.hp > 0 ? .55 + .45 * Math.min(1, V.hp / 60) : 0; V.st = lerp(V.st, steer, 1 - Math.exp(-h * (V.k === 2 ? 4 : 7))); s1 = s * Math.exp(-h * (hand ? 1.5 : V.stun > 0 ? 2.2 : 9 * (S.grip || 1)) * g);
-        if (go && f * go < -.4) f1 += go * 17 * (S.grip || 1) * h * g; else if (go > 0) f1 += go * S.acc * alive * Math.max(0, 1 - f / (S.top * (.5 + alive / 2))) * h * g; else if (go < 0) f1 += go * S.acc * .7 * Math.min(1, alive * 2) * Math.max(0, 1 + f / 8) * h * g; else f1 -= Math.sign(f) * Math.min(a, 1.6 * h);
+        const { go, steer, hand } = drive, a = Math.abs(f), alive = V.hp > 0 ? .55 + .45 * Math.min(1, V.hp / 60) : 0, gr = (S.grip || 1) * (1 + (S.aero || 0) * a / 60); V.st = lerp(V.st, steer, 1 - Math.exp(-h * (V.k === 2 ? 4 : 7))); s1 = s * Math.exp(-h * (hand ? 1.5 : V.stun > 0 ? 2.2 : 9 * gr) * g);
+        if (go && f * go < -.4) f1 += go * 17 * gr * h * g; else if (go > 0) f1 += go * S.acc * alive * Math.max(0, 1 - f / (S.top * (.5 + alive / 2))) * h * g; else if (go < 0) f1 += go * S.acc * .7 * Math.min(1, alive * 2) * Math.max(0, 1 + f / 8) * h * g; else f1 -= Math.sign(f) * Math.min(a, 1.6 * h);
         if (hand) f1 -= Math.sign(f1) * Math.min(Math.abs(f1), 8 * h * g);
-        yr = V.st * Math.sign(f) * Math.min(a * .68 / (len * .62), 12.5 * (S.grip || 1) / Math.max(a, 1), 1.9) * (hand && a > 4 ? 1.5 : 1);
+        yr = V.st * Math.sign(f) * Math.min(a * .68 / (len * .62), 12.5 * gr / Math.max(a, 1), S.turn || 1.9) * (hand && a > 4 ? 1.5 : 1);
       } else { f1 -= Math.sign(f) * Math.min(Math.abs(f), 4.5 * h * g); s1 = s - Math.sign(s) * Math.min(Math.abs(s), 9 * h * g); }
       v1.copy(V.F).multiplyScalar((f1 - f) * S.m).addScaledVector(V.R, (s1 - s) * S.m); V.v.addScaledVector(v1, 1 / S.m); V.w.add(spin(V, v2.crossVectors(v3.copy(V.U).multiplyScalar(-B * .3), v1), v2)); // a touch of lean and dive
       V.w.addScaledVector(V.U, (yr - V.w.dot(V.U)) * Math.min(1, h * (V.stun > 0 ? 1.5 : drive ? 14 : 3) * g)); V.slip = Math.abs(s);
     } else if (!wheels && drive) { V.w.multiplyScalar(Math.exp(-h * .8)); V.w.addScaledVector(v1.crossVectors(V.U, UP), h * 5); V.slip = 0; } // ease level in the air
-    V.p.addScaledVector(V.v, h); const w = V.w.length(); if (w > 14) V.w.multiplyScalar(14 / w); qt.set(V.w.x * h / 2, V.w.y * h / 2, V.w.z * h / 2, 0).multiply(V.q); V.q.set(V.q.x + qt.x, V.q.y + qt.y, V.q.z + qt.z, V.q.w + qt.w).normalize(); axes(V);
+    if (S.down) { const up = V.U.y; v1.crossVectors(V.U, UP); if (up > -.2) { V.w.addScaledVector(v1, h * (up < .985 ? 90 : 0)); v2.copy(V.w).addScaledVector(V.U, -V.w.dot(V.U)); V.w.addScaledVector(v2, -(1 - Math.exp(-h * (up < .985 ? 12 : 3)))); } } /* the wings hold it level after a knock */ V.p.addScaledVector(V.v, h); const w = V.w.length(); if (w > 14) V.w.multiplyScalar(14 / w); qt.set(V.w.x * h / 2, V.w.y * h / 2, V.w.z * h / 2, 0).multiply(V.q); V.q.set(V.q.x + qt.x, V.q.y + qt.y, V.q.z + qt.z, V.q.w + qt.w).normalize(); axes(V);
     let lift = 0; for (const a of [-.48, .48]) for (const b of [-.46, .46]) for (const top of [0, 1]) { // the bodywork scraping the ground
       v1.set(a * len * (top && V.k !== 2 ? .6 : 1), (top ? S.h - .03 : .24) - B, b * S.w).applyQuaternion(V.q); cp.copy(V.p).add(v1); const g = floorAt(cp.x, cp.z, cp.y + .35), on = rampUp.on, d = g - cp.y; if (d <= 0 || d > 1.2) continue; lift = Math.max(lift, d); cp.y = g; nn.set(0, 1, 0); if (on) nn.set(-on.c * rampUp.slope, 1, on.s * rampUp.slope).normalize();
       const j = contact(V, null, cp, nn, on ? 0 : .12, on ? .04 : .5) / S.m; if (j > (on ? 9 : 3.2)) struck(V, j * (on ? .3 : .55), cp, UP); else if (V.v.length() > 5 && Math.random() < .05) fling(cp.x, g + .05, cp.z, 1, '#ffc35a', 3, .04, .4);
@@ -1258,7 +1320,7 @@ const physics = (V, dt, drive) => { // returns true once it has gone under water
       const o = -len / 2 + r + (len - 2 * r) * j / rows, half = S.h / 2 * Math.abs(V.U.y) + S.w / 2 * (1 - Math.abs(V.U.y)), here = () => { v1.set(o, S.h / 2 - B, 0).applyQuaternion(V.q); cp.copy(V.p).add(v1); }; here();
       const meet = (box, other, hitY, into, share) => { // push apart, then knock
         const p = pushOut(box, cp.x, cp.z, r); if (!p) return; const dx = p[0] - cp.x, dz = p[1] - cp.z, q = Math.hypot(dx, dz); if (q < 1e-6) return; const n = new V3(dx / q, 0, dz / q), O = other(into(n), n); if (O === false) return; const k = O ? share ?? SPEC[O.k].m / (SPEC[O.k].m + S.m) : 1;
-        V.p.x += dx * k; V.p.z += dz * k; if (O) { O.p.x -= dx * (1 - k); O.p.z -= dz * (1 - k); axes(O); } strike(V, O, new V3(cp.x + dx * k - n.x * r, hitY, cp.z + dz * k - n.z * r), n); axes(V); here();
+        V.p.x += dx * k; V.p.z += dz * k; if (O) { O.p.x -= dx * (1 - k); O.p.z -= dz * (1 - k); axes(O); } strike(V, O, new V3(cp.x + dx * k - n.x * r, S.down ? Math.min(hitY, V.p.y) : O && SPEC[O.k].down ? Math.min(hitY, O.p.y) : hitY, cp.z + dz * k - n.z * r), n); axes(V); here();
       }, own = n => -(V.v.x * n.x + V.v.z * n.z);
       for (const b of [...near(cp.x, cp.z)]) { if (b.y1 < cp.y - half + .4 || b.y0 > cp.y + half - .1 || (b.ramp && riding(V, b.ramp))) continue; meet(b, (into, n) => { if (b.prop && into > 4.5 - S.m * .3) { snapOff(b, V.v.x, V.v.z); V.v.multiplyScalar(1 - .07 / S.m); struck(V, 3.4 / S.m, cp, n); return false; } return b.owner && into > 2.2 ? wake(b) : null; }, Math.min(cp.y, b.y1 - .05), own); }
       for (const c of cars) { if (Math.abs(c.x - cp.x) > 8 || Math.abs(c.z - cp.z) > 8 || V.y > SPEC[c.k].h - .3) continue; meet(boxOf(c), into => { if (net.guest) { if (V === me.car) net.bump(c, into); return null; } if (into > 2.6) return knock(c, V); c.v = 0; if (into > 1 && Math.random() < .3) honk(4, heardAt(c.x, c.z)); return null; }, cp.y, n => -((V.v.x - Math.cos(c.ry) * c.v) * n.x + (V.v.z + Math.sin(c.ry) * c.v) * n.z)); }
@@ -1278,13 +1340,14 @@ function wrecks(dt) {
     V.still = V.v.length() < .5 && V.w.length() < .4 ? V.still + dt : 0; V.life += dt; if (V.still > .7 || V.life > 25 || farOff(V.x, V.z) > 300) { off(); if (V.U.y > .97 && V.y < .3) upright(V); park(V); }
   }
   if (frames % 120 === 0) for (const V of [...left]) if (V.wreck && (V.down = (V.down || 0) + 2) && (farOff(V.x, V.z) > 160 || (V.down > 60 && farOff(V.x, V.z) > 50 && unseen(V.x, V.z))) && at(V.x, V.z) & DRIVE) { left.splice(left.indexOf(V), 1); unsolid(V.b); scrap(V); } // towed away
-  rubble(dt);
+  f1Keep(dt); rubble(dt);
 }
 const getIn = ({ V, from, o, i }) => {
   if (from === 'seat') { sitDown(V, o, i); driveUI(); return; }
   let car; const n = SPEC[V.k].n;
   if (from === 'left') { car = V; unsolid(V.b); V.b = null; left.splice(left.indexOf(V), 1); upright(V); say('Back behind the wheel'); }
-  else if (from === 'parked') { V.gone = true; unsolid(V.b); vanish(V); net.took(V); car = makeRide(V.k, V.c, V.x, V.z, V.ry); car.uid = 'k' + parked.indexOf(V); if (Math.random() < .35) { alarm(heardAt(V.x, V.z)); say(V.k > 2 ? 'You\'ve nicked a ' + n + ', and the alarm\'s going!' : 'You\'ve set the alarm off!'); } else say('You\'ve nicked a ' + n); }
+  else if (from === 'net') { car = V; netV.delete(V.uid); V.net = null; upright(V); say('Behind the wheel'); }
+  else if (from === 'parked') { V.gone = true; unsolid(V.b); vanish(V); net.took(V); car = makeRide(V.k, V.c, V.x, V.z, V.ry); car.uid = 'k' + parked.indexOf(V) + (V.turn ? '.' + V.turn : ''); if (V.k !== F1K && Math.random() < .35) { alarm(heardAt(V.x, V.z)); say(V.k > 2 ? 'You\'ve nicked a ' + n + ', and the alarm\'s going!' : 'You\'ve set the alarm off!'); } else say('You\'ve nicked a ' + n); }
   else { const { e, d, s } = V; car = makeRide(V.k, V.col, V.x, V.z, V.ry); net.jack(V); eject(V, e, d, s, { mine: true, jack: true }); relocate(V); honk(0); say(V.k === 2 ? 'You\'ve nicked a bus!' : '“Oi! That\'s my ' + n + '!”'); }
   car.wreck = car.twin = false; car._vb = null; me.car = car; Object.assign(me, { x: car.x, z: car.z, vx: 0, vy: 0, vz: 0, boom: 0, looked: -9, jump: null }); hero.visible = false; if (!me.third) { me.yaw = car.ry - PI / 2; me.pitch = -.04; } driveUI(); settle(car);
 };
@@ -1296,9 +1359,10 @@ const getOut = force => {
   const pas = me.pas; me.car = me.pas = null; if (!pas) { if (moving || V.wheels < 3) letGo(V); else park(V); } V.dash && (V.dash.visible = false);
   Object.assign(me, { x: spot[0], z: spot[1], y: spot[2], vx: 0, vy: 0, vz: 0, cy: spot[2] + 1.68, boom: 0, side: 0, face: V.ry + PI / 2, ground: true }); if (!spot[2]) me.safe = [spot[0], spot[1]]; driveUI(); engine(0, 0, 0); return true;
 };
-const driveUI = () => { const on = !!me.car && !me.act; $('hud').classList.toggle('driving', on); $('speed').hidden = !on; $('dot').hidden = on || me.third; $('jump').textContent = on ? 'Brake' : 'Jump'; $('jump').hidden = on && !!me.pas; if (!on) keys.Space = false; };
+const driveUI = () => { const on = !!me.car && !me.act; $('hud').classList.toggle('driving', on); $('speed').hidden = !on; $('dot').hidden = on || me.third; $('jump').textContent = on ? 'Brake' : 'Jump'; $('jump').hidden = on && !!me.pas; repairUI(); if (!on) keys.Space = false; };
 // ---------- getting in and out: a door that swings on its hinge, and a body posed through the opening ----------
-const DOOR = (k, back) => { // in car space: hinge (front) and back edge along the car, sill, waistline and roof heights, where the glass starts, and whether it lifts upward
+const DOOR = (k, back) => { if (k === F1K) return null; // you climb over the side
+  // in car space: hinge (front) and back edge along the car, sill, waistline and roof heights, where the glass starts, and whether it lifts upward
   const S = SPEC[k], ex = S.eye[0];
   if (k === 0 && back) return { f: -.42, b: -1.36, y0: .36, belt: .95, top: 1.37, gf: -.45, up: false };
   if (k === 0) return { f: .92, b: -.38, y0: .36, belt: .95, top: 1.37, gf: .3, up: false };
@@ -1584,7 +1648,7 @@ function carCam(V, v, r0, dt, eye) { // the view from a seat, or from behind the
   }
   if (!calm && me.shake > .005) for (const a of ['x', 'y', 'z']) cam.position[a] += (Math.random() - .5) * me.shake;
   const fov = (cam.aspect < 1 ? 82 : 70) + (calm ? 0 : Math.min(V.k > 2 ? 24 : 15, v * .45)); if (Math.abs(cam.fov - fov) > .05) { cam.fov = lerp(cam.fov, fov, e(4)); cam.updateProjectionMatrix(); }
-  if (frames % 4 === 0) { $('mph').textContent = Math.round(V.v.length() * 2.237); $('hp').style.width = V.hp + '%'; $('hp').style.background = V.hp > 45 ? '' : '#c9222a'; }
+  if (frames % 4 === 0) { $('mph').textContent = Math.round(V.v.length() * 2.237); $('hp').style.width = V.hp + '%'; $('hp').style.background = V.hp > 45 ? '' : '#c9222a'; repairUI(); }
 }
 // people leap out of the way of anything on the loose
 const dodge = (p, dt) => {
@@ -1989,7 +2053,7 @@ const think2 = (m, dt) => { // the stand-in's choices
   const b = m.bot, c = m.ctl; b.t = (b.t || 0) + dt;
   const chauffeur = me.pas?.o === m; if (b.mode === 'follow' && !chauffeur) {
     if (m.pas) return; if (me.car && !me.pas && !m.car && !b.own && me.car.v.length() < 3 && Math.hypot(me.x - m.x, me.z - m.z) < 12 && sitIn(m, me)) return; // ride with you if there's room, or follow in their own car
-    if (me.car && !m.car) { if (Math.hypot(me.x - m.x, me.z - m.z) < 40) hopIn(m, me.car.k > 2 ? me.car.k : 0, null, me.car.ry); else { c.vx = c.vz = 0; return; } }
+    if (me.car && !m.car) { if (Math.hypot(me.x - m.x, me.z - m.z) < 40) hopIn(m, me.car.k === F1K ? 7 : me.car.k > 2 ? me.car.k : 0, null, me.car.ry); else { c.vx = c.vz = 0; return; } }
     if (!me.car && m.car) { if (m.car.v.length() < 2) hopOut(m); else { m.ctl.drive = { go: -clamp(m.car.f / 3, -1, 1), steer: 0, hand: true }; return; } }
     if (m.car) return chaseIn(m, me.car, BOT.carGap);
     const sd = b.side ||= 1, fx = Math.cos(me.face ?? me.yaw + PI), fz = -Math.sin(me.face ?? me.yaw + PI); let tx = me.x + fx * 1.7 * sd, tz = me.z + fz * 1.7 * sd; if (near(tx, tz).some(q => q.y1 > me.y + .4 && q.y0 < me.y + 1.6 && pushOut(q, tx, tz, .4)) || !dry(tx, tz)) { b.side = -sd; tx = me.x - fx * 1.7 * sd; tz = me.z - fz * 1.7 * sd; } // walk beside you, not behind
@@ -2022,7 +2086,7 @@ const share = dt => {
 // ---------- playing together over your home network: one game hosts and runs the world, the others join it ----------
 // The host's game runs everything: people, traffic, wrecks, the clock. A few times a second it tells each guest what is going on near them.
 // Each game moves its own player (so walking and driving feel instant) and tells the others where it is. Needs the desktop app (self.rvNet).
-const NETW = { port: 47896, rate: 15, send: 20, far: 230, delay: .12, lost: 6, ver: '50fe11c74397', cols: [JK, '#2f6fd0', '#2e9a4a', '#e0a21a', '#8a3fc4', '#e06a1a', '#19a0a8', '#d0408a'] }; // port; snapshots and player updates a second; metres of world each guest is told about; seconds of smoothing; seconds of silence before giving up on someone
+const NETW = { port: 47896, rate: 15, send: 20, far: 230, delay: .12, lost: 6, ver: 'e94fff980ac2', cols: [JK, '#2f6fd0', '#2e9a4a', '#e0a21a', '#8a3fc4', '#e06a1a', '#19a0a8', '#d0408a'] }; // port; snapshots and player updates a second; metres of world each guest is told about; seconds of smoothing; seconds of silence before giving up on someone
 const netV = new Map(); // on a guest: the host's wrecks and left-behind vehicles, by id
 const net = { role: null, guest: false, host: false, name: (() => { try { return localStorage.getItem('rv-name') || ''; } catch (_) { return ''; } })(), col: NETW.cols[0], ws: null, peers: new Map(), nid: 1, sendT: 0, out: [], hostName: '', status: '' };
 const clock = () => performance.now() / 1000, q2 = v => Math.round(v * 100) / 100, q3 = v => Math.round(v * 1000) / 1000;
@@ -2076,7 +2140,7 @@ const hostMsg = async (id, raw) => {
     const used = new Set([net.col, ...mates.map(m => m.col)]), col = NETW.cols.find(c => !used.has(c)) || NETW.cols[id % NETW.cols.length], name = String(o.hello.name || '').slice(0, 20) || 'Player ' + (peersOn().length + 2);
     p.m = join({ id: 'p' + id, name, col, puppet: true, x: me.x + 2, z: me.z, y: me.y }); p.ev = []; p.dn = new Map(); if (o.s) mateFrom(p.m, o.s);
     const edits = self.rvEdits ? await self.rvEdits.all() : null;
-    sendTo(p, { welcome: { you: 'p' + id, col, host: net.name || 'Host', t: q2(T0), h: q3(hour), at: [q2(me.x), q2(me.z), q2(me.y)], gone: parked.map((v, i) => v.gone ? i : -1).filter(i => i >= 0), edits } });
+    sendTo(p, { welcome: { you: 'p' + id, col, host: net.name || 'Host', t: q2(T0), h: q3(hour), at: [q2(me.x), q2(me.z), q2(me.y)], gone: parked.map((v, i) => v.gone ? i : -1).filter(i => i >= 0), f1: F1P?.turn || 0, edits } });
     say(name + ' has joined your game'); tellAll({ say: name + ' has joined' }, p); netUI(); return;
   }
   if (!p.m) return; const m = p.m; takeDents(o.D, p.dn);
@@ -2117,7 +2181,7 @@ const welcome = w => { // you're in: their world replaces yours
   for (const V of [...loose, ...left]) { if (V.b) unsolid(V.b); scrap(V); } loose.length = left.length = 0; for (const m of [...mates]) leave(m); dentBook.clear(); net.dn = new Map();
   for (const p of peds) Object.assign(p, { rag: null, mood: null, mull: null, low: 0, br: null, foe: false, foeO: false, hurt: null, vs: null, mem: null, mems: null, _f: null, _h: null, _nb: null, _rb: null, _nbAt: 0, _rbAt: 0 }); for (const c of cars) { c._nb = null; c._nbAt = 0; }
   for (const i of w.gone || []) { const V = parked[i]; if (V && !V.gone) { V.gone = true; unsolid(V.b); vanish(V); } }
-  T0 = w.t; hour = w.h; if (w.edits && self.rvEdits) self.rvEdits.show(w.edits); $('bed').hidden = true; if (ed.on) ed.close?.();
+  if (!(w.gone || []).includes(parked.indexOf(F1P))) f1Back(w.f1 || 0); if (F1P) F1P.turn = w.f1 || 0; T0 = w.t; hour = w.h; if (w.edits && self.rvEdits) self.rvEdits.show(w.edits); $('bed').hidden = true; if (ed.on) ed.close?.();
   if (w.at) { me.x = w.at[0] + 1.8; me.z = w.at[1] + 1.2; me.y = w.at[2]; me.vx = me.vz = me.vy = 0; me.cy = me.y + 1.68; } // you arrive next to the host
   say('You\'ve joined ' + w.host + '\'s game'); netUI();
 };
@@ -2133,7 +2197,7 @@ const snapshot = o => { // what the host says is going on round you
   for (const a of o.V) { if (me.car && !me.pas && me.car.uid === a[0]) continue; const tw = twinOf(a[0]); if (tw) { tw.twin = true; tw.hp = a[13]; netTrack(tw, a.slice(3, 13), '_vb'); continue; } let V = netV.get(a[0]); if (!V) { V = makeRide(a[1], a[2], a[3], a[5], 0); V.col = a[2]; V.uid = V.net = a[0]; V.lights.forEach(l => l.visible = false); V.glow.visible = false; if (V.dash) V.dash.visible = false; netV.set(a[0], V); } V.hp = a[13]; netTrack(V, a.slice(3, 13), '_vb'); }
   const here = new Set(); for (const q of o.pl) { here.add(q.id); let m = mates.find(x => x.id === q.id); if (!m) m = join({ id: q.id, name: q.name, col: q.col, puppet: true, x: q.s.x, z: q.s.z, y: q.s.y }); mateFrom(m, q.s); }
   for (const m of [...mates]) if (!here.has(m.id)) leave(m);
-  for (const e of o.ev || []) { if (e.ram) takeRam(e.ram); if (e.say) say(e.say); if (e.gone !== undefined) { const V = parked[e.gone]; if (V && !V.gone) { V.gone = true; unsolid(V.b); vanish(V); } } if (e.edits && self.rvEdits) self.rvEdits.show(e.edits); }
+  for (const e of o.ev || []) { if (e.ram) takeRam(e.ram); if (e.back !== undefined) f1Back(e.back); if (e.say) say(e.say); if (e.gone !== undefined) { const V = parked[e.gone]; if (V && !V.gone) { V.gone = true; unsolid(V.b); vanish(V); } } if (e.edits && self.rvEdits) self.rvEdits.show(e.edits); }
 };
 const leaveGame = () => { if (!net.guest && net.role !== 'joining') return; const ws = net.ws; backHome('You\'ve left ' + (net.hostName || 'the') + '\'s game'); try { ws?.close(); } catch (_) { } };
 const backHome = msg => { // back to your own city, where you are
@@ -2343,7 +2407,7 @@ const SEATS = (() => { // where each passenger's eyes are, in car space, after t
   const own = SPEC.map(S => S.eye), pair = (x, y, z) => [[x, y, -z], [x, y, z]];
   return own.map((e, k) => k === 0 ? [e, [e[0], e[1], -e[2]], ...pair(-.98, 1.18, .36)] : k === 1 ? [e, [e[0], e[1], -e[2]], ...pair(-.3, 1.75, .42)]
     : k === 2 ? [e, ...pair(4.3, 3.65, .72), ...pair(3.3, 3.65, .72), ...pair(2.3, 3.65, .72), ...pair(1.3, 3.65, .72)] // the top deck, front seats first
-      : k >= 6 ? [e, ...pair(e[0] - .4, e[1], .46)] : [e, [e[0], e[1], -e[2]]]);
+      : k === F1K ? [e] : k >= 6 ? [e, ...pair(e[0] - .4, e[1], .46)] : [e, [e[0], e[1], -e[2]]]);
 })();
 const seatSide = (V, i) => SEATS[V.k][i][2] > 0 ? 1 : -1, myId = () => net.guest ? net.me : 'host', idOf = o => o === me ? myId() : o.id, whoIs = id => id === myId() ? me : mates.find(m => m.id === id);
 const carOf = o => o && !o.pas && (o === me ? !me.act && me.car : mates.includes(o) && o.car) || null; // the vehicle this player is driving
@@ -2407,20 +2471,33 @@ const press = (V, D) => { // push one dent into the bodywork: where (cm), which 
   for (let i = 0; i < a.length; i += 3) { const d = Math.hypot(a[i] - x, (a[i + 1] - y) * .7, a[i + 2] - z); if (d > R) continue; const k = amt * (1 - d / R) * (1 + .5 * Math.sin(o[i] * 9 + o[i + 1] * 13 + o[i + 2] * 7)) * 1.5; for (let e = 0; e < 3; e++) a[i + e] = o[i + e] + clamp(a[i + e] + m[e] * k - o[i + e], -.5, .5); }
   if (amt > .1 && Math.abs(x) > V.len * .33) { const i = x > 0 ? 0 : 1; V.broken[i] = true; V.lights[i].visible = false; if (!i) V.glow.visible = false; }
 };
+const lastFix = l => { for (let i = l.length - 1; i >= 0; i--) if (l[i][6] < 0) return i; return -1; }; // a repair is an entry in the list too (depth -1), so it reaches everyone in the right order
+const unbend = V => { // the bodywork as it left the factory
+  if (V.shape) { const G = V.body.geometry.attributes; G.position.array.set(V.shape); G.normal.array.set(V.norm); G.position.needsUpdate = G.normal.needsUpdate = true; }
+  V.broken.forEach((b, i) => { if (b && (V.mate || V === me.car)) { V.lights[i].visible = true; if (!i) V.glow.visible = U.night.value > .01; } V.broken[i] = false; });
+};
 const dentUp = (V, far) => { // press in whatever is on the list and not yet on the car
   const l = dentBook.get(uidOf(V)), was = V.done; if (!l || was === l.length) { V.done ??= 0; return; }
+  const mend = lastFix(l), from = Math.max(was || 0, mend + 1); if (mend >= (was || 0)) unbend(V); if (from === l.length) { V.done = l.length; return; }
   if (!V.shape) { V.body.geometry = V.body.geometry.clone(); V.shape = V.body.geometry.attributes.position.array.slice(); V.norm = V.body.geometry.attributes.normal.array.slice(); }
-  let big = null; for (let i = was || 0; i < l.length; i++) { press(V, l[i]); if (!big || l[i][6] > big[6]) big = l[i]; } V.done = l.length;
+  let big = null; for (let i = from; i < l.length; i++) { press(V, l[i]); if (!big || l[i][6] > big[6]) big = l[i]; } V.done = l.length;
   const G = V.body.geometry, a = G.attributes.position.array, o = V.shape, N = G.attributes.normal; G.attributes.position.needsUpdate = true; G.computeVertexNormals();
   for (let i = 0; i < a.length; i += 9) { let same = true; for (let e = 0; e < 9; e++) if (a[i + e] !== o[i + e]) { same = false; break; } if (same) for (let e = 0; e < 9; e++) N.array[i + e] = V.norm[i + e]; } N.needsUpdate = true;
   if (far && was !== undefined && T0 - (V.hitAt ?? -9) > .5) bang(V, big[6] / 28 + 2, outOf(V, big)); // someone else's crash, as it happens: sparks and noise here too
 };
 const dentAt = (V, pt, n, amt) => { const S = SPEC[V.k], q = V.q.clone().invert(), c = pt.clone().sub(V.p).applyQuaternion(q), d = n.clone().applyQuaternion(q); return [clamp(c.x, -V.len / 2, V.len / 2) * 100, (c.y + S.cg) * 100, clamp(c.z, -S.w / 2, S.w / 2) * 100, d.x * 100, d.y * 100, d.z * 100, amt * 1000].map(Math.round); };
 const outOf = (V, D) => new V3(D[0] / 100, D[1] / 100 - SPEC[V.k].cg, D[2] / 100).applyQuaternion(V.q).add(V.p); // back from the car's own measurements to a place in the world
-const crumple = (V, pt, n, amt) => { const id = uidOf(V); let l = dentBook.get(id); if (!l) dentBook.set(id, l = []); if (l.length < DENTS) l.push(dentAt(V, pt, n, amt)); dentUp(V); };
+const crumple = (V, pt, n, amt) => { const id = uidOf(V); let l = dentBook.get(id); if (!l) dentBook.set(id, l = []); if (l.length - lastFix(l) <= DENTS) l.push(dentAt(V, pt, n, amt)); dentUp(V); };
+// the Repair button: whoever is driving can have the car good as new
+const hurtCar = V => { const l = dentBook.get(V.uid); return V.hp < 100 || !!l && lastFix(l) < l.length - 1; };
+const repair = () => {
+  const V = me.car; if (!V || me.pas || me.act || ed.on || !me.on) return; if (!hurtCar(V)) return say('Nothing to repair');
+  const l = dentBook.get(uidOf(V)); if (l && lastFix(l) < l.length - 1) { l.push([0, 0, 0, 0, 0, 0, -1]); dentUp(V); } V.hp = 100; V.dead = V.wreck = false; V.stun = 0; thud(.15); say('Good as new'); repairUI();
+};
+const repairUI = () => { const b = $('repair'), V = me.car, on = !!V && !me.pas && !me.act; b.hidden = !on; if (!on) return; const s = 'Repair' + (isTouch && !pad.on ? '' : '  ' + (pad.on ? padName(4) : 'R')), ok = !hurtCar(V); if (b.textContent !== s) b.textContent = s; if (b.disabled !== ok) b.disabled = ok; };
 // sending: only what the other side hasn't had. had: vehicle id -> how many dents they've got
 const giveDents = (Vs, had) => { const out = []; for (const V of Vs) { const l = V && dentBook.get(V.uid), n = l ? had.get(V.uid) || 0 : 0; if (l && l.length > n) { out.push([V.uid, n, ...l.slice(n).flat()]); had.set(V.uid, l.length); } } return out.length ? out : undefined; };
-const takeDents = (list, had) => { for (const [id, from, ...a] of Array.isArray(list) ? list : []) { if (typeof id !== 'string' || id.length > 24 || !(from >= 0) || a.length % 7 || !a.every(Number.isFinite)) continue; let l = dentBook.get(id); if (!l) dentBook.set(id, l = []); for (let i = Math.max(0, l.length - from) * 7; i < a.length && l.length < DENTS; i += 7) l.push(a.slice(i, i + 7)); had.set(id, l.length); } };
+const takeDents = (list, had) => { for (const [id, from, ...a] of Array.isArray(list) ? list : []) { if (typeof id !== 'string' || id.length > 24 || !(from >= 0) || a.length % 7 || !a.every(Number.isFinite)) continue; let l = dentBook.get(id); if (!l) dentBook.set(id, l = []); for (let i = Math.max(0, l.length - from) * 7; i < a.length && l.length < DENTS * 20; i += 7) l.push(a.slice(i, i + 7)); had.set(id, l.length); } };
 // hitting something another game is in charge of: tell that game, so it takes the knock there too
 const ramming = (V, B) => { if (!net.role || !B) return null; const mine = me.car && !me.pas ? me.car : null; if (V.puppet) B.byAt = T0; else if (B.puppet) V.byAt = T0; const O = mine === V ? B : mine === B ? V : null; return O && (net.guest || O.puppet) ? { O, v: O.v.clone(), w: O.w.clone() } : null; };
 const rammed = (r, dv, pt, n) => {
@@ -2448,6 +2525,22 @@ const twins = dt => { const now = clock(); for (const V of [...left, ...loose]) 
   if (V.b) { const S = SPEC[V.k], tipped = V.U.y < .5; unsolid(V.b); V.b = solid(V.p.x, V.p.z, V.len, tipped ? Math.max(S.w, S.h) : S.w, tipped ? V.p.y + S.w / 2 : V.y + S.h, V.y - 1.5, V.ry); V.b.owner = V; }
 } };
 
+// ---------- the Formula 1 car: whoever is in it can be seen, and there is only ever one ----------
+const F1P = parked.find(p => p.k === F1K), f1 = { lost: 0, dead: 0, t: 0 };
+const pilotUp = V => { // a helmet and shoulders in the driver's own colour
+  if (V.k !== F1K) return; const o = V === me.car && !me.pas ? me : mates.find(m => m.car === V && !m.pas), col = o && (o === me ? worn : o.col); if (o && V.pilotCol !== col) {
+    if (V.pilot) { V.g.remove(V.pilot); V.pilot.geometry.dispose(); } const b = new Batch(); b.geo(new T.SphereGeometry(.125, 18, 12).scale(1.12, 1.05, .95), mat4(-.2, .8, 0), col).geo(new T.SphereGeometry(.128, 18, 4, PI * .62, PI * .76, PI * .42, PI * .17).scale(1.12, 1.05, .95), mat4(-.197, .8, 0), '#14161a').box(-.2, .915, 0, .2, .02, .05, '#f1f0ea').geo(new T.SphereGeometry(.2, 12, 8).scale(.7, .6, 1), mat4(-.22, .57, 0), col);
+    V.pilot = new T.Mesh(b.build(), propMat); V.pilotCol = col; V.g.add(V.pilot); }
+  if (V.pilot) V.pilot.visible = !!o && !(o === me && (!me.third || me.act));
+};
+const f1Back = turn => { // back outside its garage, good as new
+  const p = F1P; if (!p) return; p.turn = turn; if (!p.gone) return; p.gone = false; hash(p.b); p.o.setMatrixAt(p.i, p.m); p.o.instanceMatrix.needsUpdate = true;
+};
+const f1Keep = dt => { // run by the host, or by you on your own: if it has been lost in the river, towed away or wrecked and left, it goes back
+  if (!F1P?.gone || (f1.t += dt) < 1) return; const s = f1.t; f1.t = 0; const all = [me, ...mates], on = [me.car, me.act?.V, ...mates.map(m => m.car), ...left, ...loose].find(V => V?.k === F1K);
+  if (on) { f1.lost = 0; const i = left.indexOf(on); f1.dead = i >= 0 && on.hp <= 0 && all.every(o => Math.hypot(o.x - on.x, o.z - on.z) > 40) ? f1.dead + s : 0; if (f1.dead > 10) { left.splice(i, 1); unsolid(on.b); scrap(on); f1.dead = 0; } return; }
+  if ((f1.lost += s) < 5) return; const near5 = o => Math.hypot(o.x - F1P.x, o.z - F1P.z) < 5; if (all.some(near5) || [...left, ...loose].some(near5)) return; f1.lost = 0; f1Back((F1P.turn || 0) + 1); if (net.host) tellAll({ back: F1P.turn }); say('The Formula 1 car is back at the raceway');
+};
 // ---------- turning the wheels, by how fast each vehicle is really moving ----------
 const ROLL = { true: 16, top: 26, step: .5, blur: .65 }; // radians a second shown exactly; the most ever shown and the most in one frame (any faster and spokes seem to go backwards); how far they smear at speed
 const rollTo = (o, w, dt) => { const a = Math.abs(w), s = a < ROLL.true ? a : ROLL.true + (ROLL.top - ROLL.true) * (1 - Math.exp(-(a - ROLL.true) / 30)); o.spun = ((o.spun || 0) + Math.sign(w) * Math.min(s * dt, ROLL.step)) % (PI * 2); o.smear = ROLL.blur * smooth(12, 42, a); };
@@ -2458,7 +2551,7 @@ const rollWheels = (dt, still) => {
   if (ed.on) return; for (const V of [...drv(), ...loose, ...left]) {
     const own = !V.puppet && !V.net, up = V.U.y > .3 && (!own || V.wheels > 0 || !!V.b); // off the ground they run on and slow down
     V.om = up ? V.b ? 0 : V.v.dot(V.F) / KIND[V.k].g.userData.wheel : (V.om || 0) * Math.exp(-dt * .7); if (Math.abs(V.om) < .15) V.om = 0; rollTo(V, V.om, dt); const B = V.back ||= { spun: 0 }; // the back wheels: locked solid by the handbrake, otherwise with the front ones
-    rollTo(B, V.hand ? 0 : V.om, dt); V.body.material.userData.spin.value.set(V.spun, V.smear, B.spun, B.smear);
+    pilotUp(V); V.body.material.userData.steer.value = V.k === F1K ? (V.st || 0) * F1CAR.steer / (1 + Math.abs(V.f || 0) * .04) : 0; rollTo(B, V.hand ? 0 : V.om, dt); V.body.material.userData.spin.value.set(V.spun, V.smear, B.spun, B.smear);
   }
 };
 
@@ -2468,7 +2561,7 @@ const pad = { on: false, i: -1, was: [], menu: null, nav: 0, shake: 0, ps: false
 const PADN = [['A', '✕'], ['B', '○'], ['X', '□'], ['Y', '△'], ['LB', 'L1'], ['RB', 'R1'], ['LT', 'L2'], ['RT', 'R2'], ['View', 'Create'], ['Menu', 'Options']], padName = i => PADN[i][pad.ps ? 1 : 0];
 const padStick = (x, y, curve) => { const m = Math.hypot(x, y); if (m < PAD.dead) return [0, 0]; const k = Math.pow(Math.min(1, (m - PAD.dead) / (.96 - PAD.dead)), curve) / m; return [x * k, y * k]; };
 const padHelp = () => { // the title screen shows the controls for whatever you're holding
-  const d = $('keys'); pad.keysWere ??= d.innerHTML; const N = padName, rows = [['Left stick', 'Walk, push right over to run'], ['Right stick', 'Look around'], [N(0), 'Jump (dodge in a fight)'], [N(3), 'Steal a car, get out, use the lift'], ['In a car', `${N(7)} go, ${N(6)} brake, ${N(0)} handbrake, ${N(1)} horn`], [N(7), 'Punch, three in a row for a combo'], [N(6), 'Hold to lock on to someone'], [N(2), 'Third person'], [N(9), 'Map, with quick travel'], ['D-pad', 'Up and down for volume, left to fly']];
+  const d = $('keys'); pad.keysWere ??= d.innerHTML; const N = padName, rows = [['Left stick', 'Walk, push right over to run'], ['Right stick', 'Look around'], [N(0), 'Jump (dodge in a fight)'], [N(3), 'Steal a car, get out, use the lift'], ['In a car', `${N(7)} go, ${N(6)} brake, ${N(0)} handbrake, ${N(1)} horn, ${N(4)} repair`], [N(7), 'Punch, three in a row for a combo'], [N(6), 'Hold to lock on to someone'], [N(2), 'Third person'], [N(9), 'Map, with quick travel'], ['D-pad', 'Up and down for volume, left to fly']];
   d.innerHTML = pad.on ? rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('') : pad.keysWere;
 };
 const padMode = v => { if (pad.on === v) return; pad.on = v; document.body.classList.toggle('pad', v); if (!v) padRest(); padHelp(); hintWas = null; };
@@ -2504,7 +2597,7 @@ const padTick = dt => {
   const driving = me.car && !me.act && !me.pas, riding = me.car && !me.act && me.pas, rt = val(g, 7), lt = val(g, 6);
   if (driving) { const s = Math.abs(lx); stick.x = Math.sign(lx) * Math.pow(s, PAD.steer); stick.y = -((rt > .04 ? rt : 0) - (lt > .04 ? lt : 0)) / 1.2; } else { stick.x = lx; stick.y = ly; }
   const [rx, ry] = padStick(g.axes[2], g.axes[3], PAD.curve); if (rx || ry) look(rx * PAD.look[0] * dt / .0021, ry * PAD.look[1] * dt / .0021, .0021);
-  if (me.car || me.act) { if (lk.on === 'pad') lockHold(null); padKey('KeyC', false); padKey('Space', !!driving && now[0]); if (hit(1) && me.car) honk(0); }
+  if (me.car || me.act) { if (lk.on === 'pad') lockHold(null); padKey('KeyC', false); padKey('Space', !!driving && now[0]); if (hit(1) && me.car) honk(0); if (hit(4) && driving) repair(); }
   else if (me.fly) { padKey('Space', now[0] || now[7]); padKey('KeyC', now[1] || now[6]); }
   else { padKey('Space', false); padKey('KeyC', false); if (hit(0) || hit(1)) hop(); if (hit(7) || hit(5)) attack(); if (now[6] && lk.on !== 'pad' && !lk.on && hit(6)) lockHold('pad'); else if (!now[6] && lk.on === 'pad') lockHold(null); }
   if (hit(3)) doUse(); if (hit(2)) person(); if (hit(9)) map(true); if (hit(8)) $('bnet')?.click(); if (hit(12)) louder(.1); if (hit(13)) louder(-.1); if (hit(14)) fly();
@@ -2525,12 +2618,12 @@ const step = v => { if (!ac) return; const s = ac.createBufferSource(), f = ac.c
 const honk = (d, to = out) => { if (!ac) return; const t = ac.currentTime; for (const q of [392, 494]) { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = q; g.gain.setValueAtTime(.12 / (1 + d * .1), t); g.gain.setValueAtTime(.0001, t + .28); o.connect(g).connect(to || out); o.start(t); o.stop(t + .3); } };
 
 let motor; // engine note and tyre squeal
-const note = (k, v) => { const G1 = k > 2 ? 13 : 7.5, rev = .25 + .75 * (v % G1) / G1 * (v > G1 ? .7 : 1) + (v > G1 ? .2 : 0); return [44, 38, 30, 66, 58, 62, 70, 82][k] * (1 + rev * 1.5); }; // how fast an engine turns at this speed, through the gears
+const note = (k, v) => { const G1 = k === F1K ? 15 : k > 2 ? 13 : 7.5, rev = .25 + .75 * (v % G1) / G1 * (v > G1 ? .7 : 1) + (v > G1 ? .2 : 0); return [44, 38, 30, 66, 58, 62, 70, 82, 150][k] * (1 + rev * 1.5); }; // how fast an engine turns at this speed, through the gears
 const engine = (v, gas, slip) => {
   if (!ac) return; const t = ac.currentTime;
   if (!motor) { if (!v && !gas) return; const o = ac.createOscillator(), o2 = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(), s = ac.createBufferSource(), sf = ac.createBiquadFilter(), sg = ac.createGain(); o.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; g.gain.value = sg.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g).connect(out); s.buffer = hush; s.loop = true; sf.type = 'bandpass'; sf.frequency.value = 1500; sf.Q.value = 5; s.connect(sf).connect(sg).connect(out); o.start(); o2.start(); s.start(); motor = { o, o2, f, g, sg }; }
   const on = !!me.car, k = me.car?.k || 0, hz = note(k, v);
-  motor.o.frequency.setTargetAtTime(hz, t, .07); motor.o2.frequency.setTargetAtTime(hz / 2, t, .07); motor.f.frequency.setTargetAtTime((k > 2 ? 420 : 240) + gas * (k > 2 ? 900 : 420) + v * 14, t, .08); motor.g.gain.setTargetAtTime(on ? .07 + gas * .06 : 0, t, .08); motor.sg.gain.setTargetAtTime(on && slip > 2.2 ? Math.min(2.2, slip * .3) : 0, t, .05);
+  motor.o.frequency.setTargetAtTime(hz, t, .07); motor.o2.frequency.setTargetAtTime(hz / 2, t, .07); motor.f.frequency.setTargetAtTime((k === F1K ? 1100 : k > 2 ? 420 : 240) + gas * (k > 2 ? 900 : 420) + v * 14, t, .08); motor.g.gain.setTargetAtTime(on ? .07 + gas * .06 : 0, t, .08); motor.sg.gain.setTargetAtTime(on && slip > 2.2 ? Math.min(2.2, slip * .3) : 0, t, .05);
 };
 const burst = (v, type, f0, f1, len, rate = 1, to) => { if (!ac) return; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime; s.buffer = hush; s.playbackRate.value = rate; f.type = type; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + len); s.connect(f).connect(g).connect(to || out); s.start(t, 1 + Math.random()); s.stop(t + len + .02); };
 const smash = (v, to) => burst(v * 14, 'highpass', 2200, 1600, .7, 2.5, to), plop = (v, to) => burst(v * 6, 'lowpass', 2600, 240, 1.3, 1, to);
@@ -2563,8 +2656,8 @@ const hear = dt => {
   for (const v of voices) {
     v.rest -= dt; const c = v.c; if (!c) continue; const d = away(c), sp = pace(c), jump = !(Math.abs(d - v.d) <= 12); if (jump) { v.c = null; v.rest = .25; v.all.gain.setTargetAtTime(0, t, .02); continue; } // it has been moved elsewhere in town
     v.dv = lerp(v.dv, (d - v.d) / dt, 1 - Math.exp(-dt * 12)); v.d = d; v.gas = lerp(v.gas, clamp((sp - v.v) / dt / 2.5, 0, 1), 1 - Math.exp(-dt * 5)); v.v = sp;
-    const k = v.fresh ? .001 : .07, bend = 343 / (343 + clamp(v.dv, -80, 80)), hz = note(c.k, sp) * (c.max || 1) * bend, dull = within / (1 + d / 45), big = c.k === 2 ? 1.7 : c.k === 1 ? 1.25 : c.k > 2 ? 1.35 : 1; // the pitch bends as it passes; distance and glass take the top off
-    v.o.frequency.setTargetAtTime(hz, t, k); v.o2.frequency.setTargetAtTime(hz / 2, t, k); v.f.frequency.setTargetAtTime(((c.k > 2 ? 700 : 460) + v.gas * (c.k > 2 ? 900 : 420) + sp * 16) * dull, t, k); v.g.gain.setTargetAtTime(EARS.engine * big * (.55 + v.gas * .6 + Math.min(.3, sp * .03)), t, k);
+    const k = v.fresh ? .001 : .07, bend = 343 / (343 + clamp(v.dv, -80, 80)), hz = note(c.k, sp) * (c.max || 1) * bend, dull = within / (1 + d / 45), big = c.k === 2 ? 1.7 : c.k === 1 ? 1.25 : c.k === F1K ? 1.9 : c.k > 2 ? 1.35 : 1; // the pitch bends as it passes; distance and glass take the top off
+    v.o.frequency.setTargetAtTime(hz, t, k); v.o2.frequency.setTargetAtTime(hz / 2, t, k); v.f.frequency.setTargetAtTime(((c.k === F1K ? 1700 : c.k > 2 ? 700 : 460) + v.gas * (c.k > 2 ? 900 : 420) + sp * 16) * dull, t, k); v.g.gain.setTargetAtTime(EARS.engine * big * (.55 + v.gas * .6 + Math.min(.3, sp * .03)), t, k);
     v.sf.frequency.setTargetAtTime((420 + sp * 45) * bend * dull, t, k); v.sg.gain.setTargetAtTime(EARS.road * big * Math.min(1.4, (sp / 10) ** 1.5), t, k); // tyres on tarmac
     if (v.fresh) { v.p.positionX ? (v.p.positionX.cancelScheduledValues(t), v.p.positionX.setValueAtTime(c.x, t), v.p.positionY.setValueAtTime(1, t), v.p.positionZ.cancelScheduledValues(t), v.p.positionZ.setValueAtTime(c.z, t)) : putAt(v.p, c.x, 1, c.z); v.fresh = false; } else putAt(v.p, c.x, 1, c.z);
     v.all.gain.setTargetAtTime(silent ? 0 : within * EARS.near / (EARS.near + Math.max(0, d - 2)) * (1 - smooth(EARS.far * .55, EARS.far, d)), t, .06);
@@ -2588,12 +2681,40 @@ const drawMap = () => {
   for (const r of RAMPS) if (r !== RAMPS[1] && !r.gone) { const p = (u, v) => loc(r.x, r.z, r.ry, u, v), q = r.l + 11; fill([p(-7, -11), p(q, 0), p(-7, 11)], '#f2c11d'); line([p(-7, -11), p(q, 0), p(-7, 11), p(-7, -11)], 2, '#1b1b1d'); }
   rails.forEach(r => { line(r, 9, '#3a2c22'); g.setLineDash([3, 6]); line(r, 6, '#c08a4a'); g.setLineDash([]); });
 }; drawMap();
-const arrow = (g, x, y, s) => { g.save(); g.translate(x, y); g.rotate(-me.yaw); g.beginPath(); g.moveTo(0, -s); g.lineTo(s * .7, s * .8); g.lineTo(0, s * .4); g.lineTo(-s * .7, s * .8); g.closePath(); g.fillStyle = '#e0252d'; g.strokeStyle = '#fff'; g.lineWidth = s * .25; g.stroke(); g.fill(); g.restore(); };
+const arrow = (g, x, y, s, col = '#e0252d') => { g.save(); g.translate(x, y); g.rotate(-me.yaw); g.beginPath(); g.moveTo(0, -s); g.lineTo(s * .7, s * .8); g.lineTo(0, s * .4); g.lineTo(-s * .7, s * .8); g.closePath(); g.fillStyle = col; g.strokeStyle = '#fff'; g.lineWidth = s * .25; g.stroke(); g.fill(); g.restore(); };
 const mg = $('mc').getContext('2d'), bg = $('bigc').getContext('2d'); $('bigc').width = mapC.width; $('bigc').height = mapC.height;
-const mini = () => { const w = 240 / K * MS, k = 336 / 240; mg.fillStyle = '#1f4f78'; mg.fillRect(0, 0, 336, 336); mg.drawImage(mapC, mx(me.x) * MS - w / 2, mz(me.z) * MS - w / 2, w, w, 0, 0, 336, 336); mg.fillStyle = '#ffd23d'; for (const c of cars) mg.fillRect((c.x - me.x) * k + 165, (c.z - me.z) * k + 165, 6, 6); arrow(mg, 168, 168, 17); };
+// ---------- the other players on the maps, in their jacket colours ----------
+const WHO = { dot: 13, edge: 24 }; // size on the small map, and how far edge arrows sit from its rim
+const headed = m => m.car ? Math.atan2(Math.cos(m.car.ry), Math.sin(m.car.ry)) : Math.atan2(Math.sin(m.face), -Math.cos(m.face)); // clockwise from north
+const myCol = () => net.role ? worn : '#e0252d';
+const whoDot = (g, x, y, s, m) => { // a dot with a nose pointing the way they face
+  g.save(); g.translate(x, y); g.rotate(headed(m)); g.lineJoin = 'round'; g.strokeStyle = '#fff'; g.lineWidth = s * .5; g.fillStyle = m.col; g.beginPath(); g.arc(0, 0, s * .8, -PI * .28, PI * 1.28); g.lineTo(0, -s * 1.7); g.closePath(); g.stroke(); g.fill(); g.restore();
+};
+const words = (g, s, x, y, size) => { g.font = '700 ' + size + 'px "Barlow Condensed","Arial Narrow",Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = '#14161a'; g.lineWidth = size * .28; g.strokeText(s, x, y); g.fillStyle = '#fff'; g.fillText(s, x, y); };
+const farText = d => d < 1000 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1) + ' km';
+const whoMini = () => { // the small map covers 120 m each way; anyone beyond that gets an arrow on the rim
+  const c = 168, k = 336 / 240, lim = c - WHO.edge, used = [];
+  for (const m of mates) {
+    if (m.car && m.car === me.car) continue; const dx = m.x - me.x, dz = m.z - me.z, d = Math.hypot(dx, dz), far = Math.max(Math.abs(dx), Math.abs(dz)) * k; if (far <= lim) { whoDot(mg, c + dx * k, c + dz * k, WHO.dot, m); continue; }
+    const f = lim / far, x = c + dx * k * f, y = c + dz * k * f; mg.save(); mg.translate(x, y); mg.rotate(Math.atan2(dx, -dz)); mg.beginPath(); mg.moveTo(0, -18); mg.lineTo(15, 11); mg.lineTo(-15, 11); mg.closePath(); mg.lineJoin = 'round'; mg.strokeStyle = '#fff'; mg.lineWidth = 7; mg.stroke(); mg.fillStyle = m.col; mg.fill(); mg.restore();
+    let tx = clamp(x - dx / d * 62, 46, 290), ty = clamp(y - dz / d * 38, 18, 318); for (let n = 0; n < 8 && used.some(u => Math.abs(u[0] - tx) < 74 && Math.abs(u[1] - ty) < 26); n++) ty += ty < c ? 26 : -26; used.push([tx, ty]); words(mg, farText(d), tx, ty, 26);
+  }
+};
+const wg = $('whoc').getContext('2d'); $('whoc').width = mapC.width; $('whoc').height = mapC.height;
+const whoMap = () => { // you and everyone else on the big map, over the place names; sizes are in screen pixels
+  const px = mapC.width / ($('whoc').clientWidth || mapC.width), at = o => [clamp(mx(o.x) * MS, 12 * px, mapC.width - 12 * px), clamp(mz(o.z) * MS, 12 * px, mapC.height - 12 * px)], used = []; wg.clearRect(0, 0, mapC.width, mapC.height);
+  const p = at(me); for (const m of mates) if (!(m.car && m.car === me.car)) whoDot(wg, ...at(m), 7 * px, m); arrow(wg, ...p, 11 * px, myCol());
+  if (!mates.length) return; const all = [[me, 'You'], ...mates.map(m => [m, m.name])], dots = all.map(([o]) => at(o)), hit = (a, b) => Math.abs(a[0] - b[0]) < a[2] + b[2] && Math.abs(a[1] - b[1]) < a[3] + b[3];
+  all.forEach(([o, s], i) => { // a name goes below its dot, or wherever beside it is clear of the other dots and names
+    const [x, y] = dots[i], h = 9 * px; wg.font = '700 ' + 17 * px + 'px "Barlow Condensed","Arial Narrow",Arial'; const w = wg.measureText(s).width / 2 + 3 * px, cost = b => (b[0] < b[2] || b[0] > mapC.width - b[2] || b[1] < h || b[1] > mapC.height - h ? 9 : 0) + used.filter(u => hit(b, u)).length * 3 + dots.filter((d, k) => k !== i && hit(b, [d[0], d[1], 9 * px, 9 * px])).length;
+    let best, least = 1e9; for (const [a, c] of [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const b = [x + a * (w + (c ? 6 : 13) * px), y + c * (a ? 16 : 22) * px, w, h], k = cost(b); if (k < least) { least = k; best = b; } }
+    used.push(best); words(wg, s, best[0], best[1], 17 * px);
+  });
+};
+const mini = () => { const w = 240 / K * MS, k = 336 / 240; mg.fillStyle = '#1f4f78'; mg.fillRect(0, 0, 336, 336); mg.drawImage(mapC, mx(me.x) * MS - w / 2, mz(me.z) * MS - w / 2, w, w, 0, 0, 336, 336); mg.fillStyle = '#ffd23d'; for (const c of cars) mg.fillRect((c.x - me.x) * k + 165, (c.z - me.z) * k + 165, 6, 6); whoMini(); arrow(mg, 168, 168, 17, myCol()); };
 const go = (x, z) => { let best = 1e9, q; for (const e of footways) for (let s = 2; s < e.len; s += 5) { const p = G.lane(e, 0, s, wOff(e)), d = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (d < best && (at(p[0], p[1]) & LAND) && near(p[0], p[1]).every(b => !pushOut(b, p[0], p[1], .5))) { best = d; q = p; } } return q; };
 for (const p of PLACES) { const b = document.createElement('button'); b.textContent = p.n; b.style.left = clamp(p.lx / M.W * 100, 13, 86) + '%'; b.style.top = (p.ly + NORTH) / (M.H + NORTH) * 100 + '%'; b.onclick = () => { map(false); jumpTo(() => { me.fly = false; const q = p.yaw === undefined ? go(...p.go) : p.go; me.x = q[0]; me.z = q[1]; me.yaw = p.yaw ?? Math.atan2(me.x - p.x, me.z - p.z); me.pitch = .05; me.y = 0; flyUI(); }); }; $('mapbox').append(b); }
-const map = v => { if (!me.on) return; $('map').hidden = !v; if (v) { document.exitPointerLock?.(); for (const k in keys) keys[k] = false; bg.drawImage(mapC, 0, 0); arrow(bg, mx(me.x) * MS, mz(me.z) * MS, 24); $('mapx').focus(); } else document.activeElement?.blur(); };
+const map = v => { if (!me.on) return; $('map').hidden = !v; if (v) { document.exitPointerLock?.(); for (const k in keys) keys[k] = false; bg.drawImage(mapC, 0, 0); whoMap(); $('mapx').focus(); } else document.activeElement?.blur(); };
 
 // ---------- input ----------
 const grab = () => { try { const p = $('view').requestPointerLock?.(); p?.catch?.(() => { }); } catch (e) { } };
@@ -2609,7 +2730,7 @@ const start = () => { me.on = true; $('intro').hidden = true; $('hud').hidden = 
 $('go').onclick = start;
 addEventListener('keydown', e => { if (ed.on) return; if (!me.on || e.ctrlKey && e.code !== 'ControlLeft' || e.metaKey) return; if (!$('map').hidden) { if (e.code === 'Escape' || e.code === 'KeyM') map(false); return; } if (e.target.id === 'time' && /Arrow/.test(e.code)) return; if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return;
   keys[e.code] = true; if (/Space|Arrow/.test(e.code)) e.preventDefault(); if (e.repeat && !/Bracket/.test(e.code)) return;
-  if (e.code === 'Space') hop(e.repeat); if (e.code === 'KeyE') doUse(); if (e.code === 'KeyM') map(true); if (e.code === 'KeyP' && me.on && !e.repeat && !net.role) { const b = mates.find(m => m.bot); if (b) { leave(b); say('Your stand-in player heads off'); } else { buddy(); say('A stand-in player joins you'); } } if (e.code === 'KeyF') fly(); if (e.code === 'KeyV') person(); if (e.code === 'KeyB') { if (!net.guest) ed.open(); return; } if (e.code === 'KeyH' && me.car) honk(0); if (!e.ctrlKey && !e.metaKey) { if (e.code === 'Minus' || e.code === 'NumpadSubtract') louder(-.1); if (e.code === 'Equal' || e.code === 'NumpadAdd') louder(.1); } if (e.code === 'BracketLeft') hour = (hour + 23.75) % 24; if (e.code === 'BracketRight') hour = (hour + .25) % 24; });
+  if (e.code === 'Space') hop(e.repeat); if (e.code === 'KeyE') doUse(); if (e.code === 'KeyM') map(true); if (e.code === 'KeyP' && me.on && !e.repeat && !net.role) { const b = mates.find(m => m.bot); if (b) { leave(b); say('Your stand-in player heads off'); } else { buddy(); say('A stand-in player joins you'); } } if (e.code === 'KeyF') fly(); if (e.code === 'KeyV') person(); if (e.code === 'KeyB') { if (!net.guest) ed.open(); return; } if (e.code === 'KeyH' && me.car) honk(0); if (e.code === 'KeyR') repair(); if (!e.ctrlKey && !e.metaKey) { if (e.code === 'Minus' || e.code === 'NumpadSubtract') louder(-.1); if (e.code === 'Equal' || e.code === 'NumpadAdd') louder(.1); } if (e.code === 'BracketLeft') hour = (hour + 23.75) % 24; if (e.code === 'BracketRight') hour = (hour + .25) % 24; });
 addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', () => { for (const k in keys) keys[k] = false; lockHold(null); });
 const look = (dx, dy, s) => { me.looked = T0; if (lk.p) return lockLook(dx); me.yaw -= dx * s; me.pitch = clamp(me.pitch - dy * s, -1.5, 1.5); };
 document.addEventListener('pointerlockchange', () => { me.lock = document.pointerLockElement === $('view'); });
@@ -2625,7 +2746,7 @@ $('view').addEventListener('pointerdown', e => { byTouch = e.pointerType === 'to
 $('view').addEventListener('pointermove', e => { const p = ptr[e.pointerId]; if (!p || me.lock) return; if (p.move) { const a = (e.clientX - p.sx) / 52, b = (e.clientY - p.sy) / 52, L = Math.max(1, Math.hypot(a, b)); stick.x = a / L; stick.y = b / L; $('nub').style.transform = `translate(${stick.x * 34}px,${stick.y * 34}px)`; } else look(e.clientX - p.x, e.clientY - p.y, .0045); p.x = e.clientX; p.y = e.clientY; });
 for (const n of ['pointerup', 'pointercancel']) $('view').addEventListener(n, e => { if (ptr[e.pointerId]?.move) { stick.x = stick.y = 0; $('nub').style.transform = ''; } delete ptr[e.pointerId]; });
 $('time').oninput = e => { hour = +e.target.value % 24; }; $('time').onchange = e => e.target.blur();
-$('bmap').onclick = $('mini').onclick = () => map(true); $('mapx').onclick = () => map(false); $('bview').onclick = e => { person(); e.target.blur(); }; $('bfly').onclick = e => { fly(); e.target.blur(); }; $('bsnd').onclick = e => { mute(); e.target.blur(); }; $('hint').onclick = e => { doUse(); e.target.blur(); }; $('bpunch').onpointerdown = () => attack(); $('block').onpointerdown = () => lockHold(lk.on ? null : 'touch'); $('jump').onpointerdown = () => { if (me.car) keys.Space = true; else hop(); }; for (const n of ['pointerup', 'pointercancel', 'pointerleave']) $('jump').addEventListener(n, () => keys.Space = false);
+$('bmap').onclick = $('mini').onclick = () => map(true); $('mapx').onclick = () => map(false); $('bview').onclick = e => { person(); e.target.blur(); }; $('bfly').onclick = e => { fly(); e.target.blur(); }; $('bsnd').onclick = e => { mute(); e.target.blur(); }; $('repair').onclick = e => { repair(); e.target.blur(); }; $('hint').onclick = e => { doUse(); e.target.blur(); }; $('bpunch').onpointerdown = () => attack(); $('block').onpointerdown = () => lockHold(lk.on ? null : 'touch'); $('jump').onpointerdown = () => { if (me.car) keys.Space = true; else hop(); }; for (const n of ['pointerup', 'pointercancel', 'pointerleave']) $('jump').addEventListener(n, () => keys.Space = false);
 if (isTouch) $('keys').innerHTML = '<dt>Left thumb</dt><dd>Walk, push further to run</dd><dt>Right thumb</dt><dd>Look around</dd><dt>Cars</dt><dd>Walk up and tap to steal one</dd><dt>Map</dt><dd>Travel between the sights</dd><dt>Punch</dt><dd>Tap three times for a combo</dd><dt>Lock on</dt><dd>Keep someone in view, and circle them in a fight</dd><dt>Third person</dt><dd>See yourself walking</dd><dt>Fly</dt><dd>Soar over the rooftops</dd>';
 
 
@@ -2645,7 +2766,7 @@ function tick(dt) {
   if (ed.on) { ed.tick(dt); focus.x = cam.position.x; focus.z = cam.position.z; }
   else if (me.on && !shot) {
     if ((fi.st || fi.m) && (me.act || me.rag || me.car)) fightOff(); if (lk.p && (me.act || me.rag || me.car)) { lockTo(null); lk.had = false; lk.box = 0; lockMark(); } if (me.act) act(dt); else if (me.rag) ragdoll(dt); else if (me.car) { if (!me.pas) drive(dt); } else walk(dt); wrecks(dt); focus.x = me.x; focus.z = me.z;
-    if (frames % 6 === 0) { mini(); const u = fade ? null : use(), s = u && u.s ? (isTouch ? u.s : (pad.on ? padName(3) : 'E') + '  ' + u.s) : ''; if (s !== hintWas) { hintWas = s; $('hint').hidden = !s; $('hint').textContent = s; } let p, best = 190; for (const q of PLACES) { const d = Math.hypot(q.x - me.x, q.z - me.z); if (d < best) { best = d; p = q; } } if (p && p.n !== here) { here = p.n; if (!me.fly) say(p.n); } }
+    if (frames % 6 === 0) { mini(); if (!$('map').hidden) whoMap(); const u = fade ? null : use(), s = u && u.s ? (isTouch ? u.s : (pad.on ? padName(3) : 'E') + '  ' + u.s) : ''; if (s !== hintWas) { hintWas = s; $('hint').hidden = !s; $('hint').textContent = s; } let p, best = 190; for (const q of PLACES) { const d = Math.hypot(q.x - me.x, q.z - me.z); if (d < best) { best = d; p = q; } } if (p && p.n !== here) { here = p.n; if (!me.fly) say(p.n); } }
   } else if (!shot) { const a = calm ? .35 : .35 + Math.sin(T0 * .03) * .25, w = innerWidth > 900 ? 1 : 0; cam.position.set(LX - Math.sin(a) * 430 + 60, 150, LZ + Math.cos(a) * 470); cam.lookAt(LX - 150 * w, 10 - 70 * (1 - w), LZ - 60); }
   netTick(dt); if (!still) { moveMates(dt); if (me.pas) ridden(dt); movePeds(dt); } cabin(); // after the vehicles, so people react to where those really are
   hear(dt); const p = cam.position; aimSun(me.on || shot ? p.x : LX, p.y, me.on || shot ? p.z : LZ); sky.position.copy(p);
@@ -2660,6 +2781,6 @@ function loop(now) {
 const hot = self.claude?.hot; hot?.snapshot?.(() => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, hour, on: me.on, fly: me.fly, third: me.third, zoom: me.zoom }));
 const ready = d => { if (d && typeof d.x === 'number') { me.x = d.x; me.y = d.y; me.z = d.z; me.yaw = d.yaw; me.pitch = d.pitch; hour = d.hour; me.fly = !!d.fly; me.cy = me.y + 1.68; flyUI(); if (d.zoom) me.zoom = d.zoom; if (d.third) person(true); if (d.on) start(); } $('go').disabled = false; $('go').textContent = 'Start walking'; requestAnimationFrame(loop); };
 hot?.ready ? hot.ready(ready) : ready(hot?.data);
-self.riverview = { LAP, ENTRY, PIT, PADDOCK, LOT, PITS, STANDS, DECKAT, deckAt, RB, floorAt, volume, mute, level: () => ({ vol, quiet, gain: loud(), now: out?.gain.value, running: ac?.state }), SEATS, PAD, pad, stick, padTick, ROLL, rollWheels, spinI, carI, dentBook, uidOf, struck, wake, carOf, freeSeat, sitIn, idOf, canUse: use, scrap, unsolid, FAR, farP, codeOf, wear, JK, rival, onMe, memOf, punchMe, punchMate, takePunch, wallop, fromGuest, fromHost, spar: SPAR, mates, MATE, join, leave, hopIn, hopOut, buddy, drv, feet, BOT, SHARE, relocate, DRIVE, net, NETW, netV, hostGame, stopHosting, joinGame, leaveGame, snapFor, stateOf, sound, EARS, voices: () => voices, hear, honk, heardAt, engine, look, lk, LOCK, lockHold, lockTo, lockDir, sparring, fi, dodge: sidestep, DODGE, hop, dodgy, blocking, MIND, mind, witness, recall, driverOut, eject, knock, findBlocks, sees, rejoin, towards, MOVES, BRAWL, attack, fpG, hearts: () => arms, ed, objs, solidsAt: near, PED, pedHit, pedFall, pedJoints, pm, ragStart, ragEnd, struckBy, bail, RAG, heroJoints, enterCar, leaveCar, doorOf, doors, seatOf, GAIT, gait, legIK, legs, heroIn, blocks: typeof blocks === 'undefined' ? [] : blocks, KIND, scene, unsolid, RAMPS, rampUp, loose, flying, makeRide, upright, floorAt, letGo, parked, left, near, pushOut, dry, boxOf, SPEC, getIn, getOut, ride, hero, cam, camBlocked, person, me, cars, peds, keys, tick, gl, start, use: doUse, G, X, Z, at, bl, trees, map, time: h => hour = h, view: (x, y, z, a, b, c) => { shot = true; hero.visible = false; cam.position.set(x, y, z); cam.lookAt(a, b, c); }, free: () => { shot = false; }, get hour() { return hour; } };
+self.riverview = { F1K, F1P, f1Keep, f1Back, pilotUp, SPEC, LAP, repair, dentUp, hurtCar, ENTRY, PIT, PADDOCK, LOT, PITS, STANDS, DECKAT, deckAt, RB, floorAt, volume, mute, level: () => ({ vol, quiet, gain: loud(), now: out?.gain.value, running: ac?.state }), SEATS, PAD, pad, stick, padTick, ROLL, rollWheels, spinI, carI, dentBook, uidOf, struck, wake, carOf, freeSeat, sitIn, idOf, canUse: use, scrap, unsolid, FAR, farP, codeOf, wear, JK, rival, onMe, memOf, punchMe, punchMate, takePunch, wallop, fromGuest, fromHost, spar: SPAR, mates, MATE, join, leave, hopIn, hopOut, buddy, drv, feet, BOT, SHARE, relocate, DRIVE, net, NETW, netV, hostGame, stopHosting, joinGame, leaveGame, snapFor, stateOf, sound, EARS, voices: () => voices, hear, honk, heardAt, engine, look, lk, LOCK, lockHold, lockTo, lockDir, sparring, fi, dodge: sidestep, DODGE, hop, dodgy, blocking, MIND, mind, witness, recall, driverOut, eject, knock, findBlocks, sees, rejoin, towards, MOVES, BRAWL, attack, fpG, hearts: () => arms, ed, objs, solidsAt: near, PED, pedHit, pedFall, pedJoints, pm, ragStart, ragEnd, struckBy, bail, RAG, heroJoints, enterCar, leaveCar, doorOf, doors, seatOf, GAIT, gait, legIK, legs, heroIn, blocks: typeof blocks === 'undefined' ? [] : blocks, KIND, scene, unsolid, RAMPS, rampUp, loose, flying, makeRide, upright, floorAt, letGo, parked, left, near, pushOut, dry, boxOf, SPEC, getIn, getOut, ride, hero, cam, camBlocked, person, me, cars, peds, keys, tick, gl, start, use: doUse, G, X, Z, at, bl, trees, map, time: h => hour = h, view: (x, y, z, a, b, c) => { shot = true; hero.visible = false; cam.position.set(x, y, z); cam.lookAt(a, b, c); }, free: () => { shot = false; }, get hour() { return hour; } };
 }
 }

@@ -34,6 +34,7 @@ dt{font-weight:600;color:#fff}dd{color:#d2d0c8}dd{margin:0}
 #toast.on{opacity:1}
 #hint{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);min-height:48px;box-shadow:0 4px 18px #0007}
 #speed{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);padding:10px 18px;font:600 17px/1 "Barlow Condensed","Arial Narrow",Arial;white-space:nowrap;pointer-events:none}#speed b{display:inline-block;min-width:38px;text-align:right;font-size:32px;font-variant-numeric:tabular-nums}
+#repair{position:fixed;left:calc(50% + 66px);bottom:20px;min-height:48px;white-space:pre;box-shadow:0 4px 18px #0007;background:var(--red)}#repair:hover{background:#b5161e}#repair:disabled{background:var(--blue);color:#8f939b;cursor:default}@media(max-width:640px){#repair{left:50%;bottom:84px;transform:translateX(-50%)}}
 #speed span{display:block;height:4px;margin-top:6px;border-radius:2px;background:#4a4d53;overflow:hidden}#speed i{display:block;height:100%;width:100%;background:#f3f1ea}
 #hurt{position:fixed;inset:0;opacity:0;pointer-events:none;transition:opacity .25s;background:radial-gradient(ellipse at center,transparent 45%,#a8101899)}.editing #hurt{display:none}
 #lockon{position:fixed;left:-9px;top:-12px;width:18px;height:12px;background:#fff;clip-path:polygon(0 0,100% 0,50% 100%);pointer-events:none}#lockon.foe{background:#ff3b30}#lockon.tell{background:#ffc21a;width:32px;height:21px;left:-16px;top:-21px}#lockon.wall{background:#e9ecef;clip-path:none;width:22px;height:8px;left:-11px;top:-8px}
@@ -61,6 +62,7 @@ dt{font-weight:600;color:#fff}dd{color:#d2d0c8}dd{margin:0}
 @media(min-width:641px){.third #hint{bottom:20px}.driving #hint{bottom:92px}}
 @media(max-width:640px){#tools{top:78px;max-width:calc(100% - 28px)}#toast{top:188px}#tools #bsnd{min-width:0;padding-right:8px}#mini{width:112px;height:112px}#jump,#bpunch{bottom:146px}#block{bottom:228px}#time{width:84px}#clock{padding-inline:12px;gap:8px}#tools{gap:6px}#tools button{padding-inline:8px}#mapbox button{font-size:12px;padding-inline:5px;min-height:28px}#toast{font-size:19px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#mapbox #whoc{position:absolute;inset:0;z-index:3;pointer-events:none}
 .padsel{outline:4px solid #ffc21a!important;outline-offset:2px;z-index:2}.pad,.pad *{cursor:none!important}
 </style></head><body>
 <canvas id="view" aria-label="3D view of Riverview City"></canvas>
@@ -68,7 +70,7 @@ dt{font-weight:600;color:#fff}dd{color:#d2d0c8}dd{margin:0}
 <h1>RIVERVIEW<i>CITY</i></h1>
 <p id="sub">A great British city • 1996</p>
 <p>Follow the river from the docks to the suburbs. Take the lift up Civic Tower for the view, or catch the metro across town.</p>
-<dl id="keys"><dt>W A S D</dt><dd>Walk</dd><dt>Mouse</dt><dd>Look around</dd><dt>Shift, Space</dt><dd>Run, jump (dodge in a fight)</dd><dt>E</dt><dd>Steal a car, get out, use the lift</dd><dt>In a car</dt><dd>W A S D drive, Space handbrake, H horn</dd><dt>Click</dt><dd>Punch, three in a row for a combo</dd><dt>Right click</dt><dd>Hold to lock on to someone</dd><dt>M</dt><dd>Map, with quick travel</dd><dt>V</dt><dd>Third person, scroll to zoom</dd><dt>F, B</dt><dd>Fly, edit the world</dd><dt>[ and ]</dt><dd>Change the time of day</dd><dt>- and +</dt><dd>Change the volume</dd></dl>
+<dl id="keys"><dt>W A S D</dt><dd>Walk</dd><dt>Mouse</dt><dd>Look around</dd><dt>Shift, Space</dt><dd>Run, jump (dodge in a fight)</dd><dt>E</dt><dd>Steal a car, get out, use the lift</dd><dt>In a car</dt><dd>W A S D drive, Space handbrake, H horn, R repair</dd><dt>Click</dt><dd>Punch, three in a row for a combo</dd><dt>Right click</dt><dd>Hold to lock on to someone</dd><dt>M</dt><dd>Map, with quick travel</dd><dt>V</dt><dd>Third person, scroll to zoom</dd><dt>F, B</dt><dd>Fly, edit the world</dd><dt>[ and ]</dt><dd>Change the time of day</dd><dt>- and +</dt><dd>Change the volume</dd></dl>
 <button id="go" disabled>Building the city…</button>
 </main>
 <div id="hurt"></div><i id="lockon" hidden></i>
@@ -77,6 +79,7 @@ dt{font-weight:600;color:#fff}dd{color:#d2d0c8}dd{margin:0}
 <div id="tools"><button id="bmap">Map</button><button id="bview">Third person</button><button id="bfly" aria-pressed="false">Fly</button><div id="snd"><button id="bsnd" aria-pressed="true">Sound on</button><input id="vol" type="range" min="0" max="100" step="5" value="100" aria-label="Volume"></div><button id="bed">Edit world</button></div>
 <button id="mini" aria-label="Open the map"><canvas id="mc" width="336" height="336"></canvas></button>
 <div id="speed" class="plate" hidden><b id="mph">0</b> mph<span><i id="hp"></i></span></div>
+<button id="repair" hidden disabled>Repair</button>
 <button id="hint" hidden></button>
 <div id="touch" hidden><div id="stick"><i id="nub"></i></div><button id="jump">Jump</button><button id="bpunch">Punch</button><button id="block" aria-pressed="false">Lock on</button></div>
 </div>
@@ -92,7 +95,7 @@ dt{font-weight:600;color:#fff}dd{color:#d2d0c8}dd{margin:0}
 <div id="edhelp" class="plate" hidden><b>W A S D</b> fly, <b>Q E</b> down and up, <b>Shift</b> faster, <b>drag</b> to look round, <b>scroll</b> to zoom<br><b>Click</b> to select, <b>Shift click</b> for several, <b>1</b> move, <b>2</b> resize, <b>F</b> fly to it, <b>Ctrl D</b> duplicate, <b>Ctrl Z</b> undo</div>
 <div id="edtip" hidden></div>
 <div id="toast" role="status"></div>
-<div id="map" hidden><div><div id="mapbox"><canvas id="bigc" width="1000" height="1000"></canvas></div><div id="mapbar"><span>Pick a place to go straight there.</span><button id="mapx">Close map</button></div></div></div>
+<div id="map" hidden><div><div id="mapbox"><canvas id="bigc" width="1000" height="1000"></canvas><canvas id="whoc" aria-hidden="true"></canvas></div><div id="mapbar"><span>Pick a place to go straight there.</span><button id="mapx">Close map</button></div></div></div>
 <div id="fade"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script src="map.js"></script>

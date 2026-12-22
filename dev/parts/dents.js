@@ -9,20 +9,33 @@ const press = (V, D) => { // push one dent into the bodywork: where (cm), which 
   for (let i = 0; i < a.length; i += 3) { const d = Math.hypot(a[i] - x, (a[i + 1] - y) * .7, a[i + 2] - z); if (d > R) continue; const k = amt * (1 - d / R) * (1 + .5 * Math.sin(o[i] * 9 + o[i + 1] * 13 + o[i + 2] * 7)) * 1.5; for (let e = 0; e < 3; e++) a[i + e] = o[i + e] + clamp(a[i + e] + m[e] * k - o[i + e], -.5, .5); }
   if (amt > .1 && Math.abs(x) > V.len * .33) { const i = x > 0 ? 0 : 1; V.broken[i] = true; V.lights[i].visible = false; if (!i) V.glow.visible = false; }
 };
+const lastFix = l => { for (let i = l.length - 1; i >= 0; i--) if (l[i][6] < 0) return i; return -1; }; // a repair is an entry in the list too (depth -1), so it reaches everyone in the right order
+const unbend = V => { // the bodywork as it left the factory
+  if (V.shape) { const G = V.body.geometry.attributes; G.position.array.set(V.shape); G.normal.array.set(V.norm); G.position.needsUpdate = G.normal.needsUpdate = true; }
+  V.broken.forEach((b, i) => { if (b && (V.mate || V === me.car)) { V.lights[i].visible = true; if (!i) V.glow.visible = U.night.value > .01; } V.broken[i] = false; });
+};
 const dentUp = (V, far) => { // press in whatever is on the list and not yet on the car
   const l = dentBook.get(uidOf(V)), was = V.done; if (!l || was === l.length) { V.done ??= 0; return; }
+  const mend = lastFix(l), from = Math.max(was || 0, mend + 1); if (mend >= (was || 0)) unbend(V); if (from === l.length) { V.done = l.length; return; }
   if (!V.shape) { V.body.geometry = V.body.geometry.clone(); V.shape = V.body.geometry.attributes.position.array.slice(); V.norm = V.body.geometry.attributes.normal.array.slice(); }
-  let big = null; for (let i = was || 0; i < l.length; i++) { press(V, l[i]); if (!big || l[i][6] > big[6]) big = l[i]; } V.done = l.length;
+  let big = null; for (let i = from; i < l.length; i++) { press(V, l[i]); if (!big || l[i][6] > big[6]) big = l[i]; } V.done = l.length;
   const G = V.body.geometry, a = G.attributes.position.array, o = V.shape, N = G.attributes.normal; G.attributes.position.needsUpdate = true; G.computeVertexNormals();
   for (let i = 0; i < a.length; i += 9) { let same = true; for (let e = 0; e < 9; e++) if (a[i + e] !== o[i + e]) { same = false; break; } if (same) for (let e = 0; e < 9; e++) N.array[i + e] = V.norm[i + e]; } N.needsUpdate = true;
   if (far && was !== undefined && T0 - (V.hitAt ?? -9) > .5) bang(V, big[6] / 28 + 2, outOf(V, big)); // someone else's crash, as it happens: sparks and noise here too
 };
 const dentAt = (V, pt, n, amt) => { const S = SPEC[V.k], q = V.q.clone().invert(), c = pt.clone().sub(V.p).applyQuaternion(q), d = n.clone().applyQuaternion(q); return [clamp(c.x, -V.len / 2, V.len / 2) * 100, (c.y + S.cg) * 100, clamp(c.z, -S.w / 2, S.w / 2) * 100, d.x * 100, d.y * 100, d.z * 100, amt * 1000].map(Math.round); };
 const outOf = (V, D) => new V3(D[0] / 100, D[1] / 100 - SPEC[V.k].cg, D[2] / 100).applyQuaternion(V.q).add(V.p); // back from the car's own measurements to a place in the world
-const crumple = (V, pt, n, amt) => { const id = uidOf(V); let l = dentBook.get(id); if (!l) dentBook.set(id, l = []); if (l.length < DENTS) l.push(dentAt(V, pt, n, amt)); dentUp(V); };
+const crumple = (V, pt, n, amt) => { const id = uidOf(V); let l = dentBook.get(id); if (!l) dentBook.set(id, l = []); if (l.length - lastFix(l) <= DENTS) l.push(dentAt(V, pt, n, amt)); dentUp(V); };
+// the Repair button: whoever is driving can have the car good as new
+const hurtCar = V => { const l = dentBook.get(V.uid); return V.hp < 100 || !!l && lastFix(l) < l.length - 1; };
+const repair = () => {
+  const V = me.car; if (!V || me.pas || me.act || ed.on || !me.on) return; if (!hurtCar(V)) return say('Nothing to repair');
+  const l = dentBook.get(uidOf(V)); if (l && lastFix(l) < l.length - 1) { l.push([0, 0, 0, 0, 0, 0, -1]); dentUp(V); } V.hp = 100; V.dead = V.wreck = false; V.stun = 0; thud(.15); say('Good as new'); repairUI();
+};
+const repairUI = () => { const b = $('repair'), V = me.car, on = !!V && !me.pas && !me.act; b.hidden = !on; if (!on) return; const s = 'Repair' + (isTouch && !pad.on ? '' : '  ' + (pad.on ? padName(4) : 'R')), ok = !hurtCar(V); if (b.textContent !== s) b.textContent = s; if (b.disabled !== ok) b.disabled = ok; };
 // sending: only what the other side hasn't had. had: vehicle id -> how many dents they've got
 const giveDents = (Vs, had) => { const out = []; for (const V of Vs) { const l = V && dentBook.get(V.uid), n = l ? had.get(V.uid) || 0 : 0; if (l && l.length > n) { out.push([V.uid, n, ...l.slice(n).flat()]); had.set(V.uid, l.length); } } return out.length ? out : undefined; };
-const takeDents = (list, had) => { for (const [id, from, ...a] of Array.isArray(list) ? list : []) { if (typeof id !== 'string' || id.length > 24 || !(from >= 0) || a.length % 7 || !a.every(Number.isFinite)) continue; let l = dentBook.get(id); if (!l) dentBook.set(id, l = []); for (let i = Math.max(0, l.length - from) * 7; i < a.length && l.length < DENTS; i += 7) l.push(a.slice(i, i + 7)); had.set(id, l.length); } };
+const takeDents = (list, had) => { for (const [id, from, ...a] of Array.isArray(list) ? list : []) { if (typeof id !== 'string' || id.length > 24 || !(from >= 0) || a.length % 7 || !a.every(Number.isFinite)) continue; let l = dentBook.get(id); if (!l) dentBook.set(id, l = []); for (let i = Math.max(0, l.length - from) * 7; i < a.length && l.length < DENTS * 20; i += 7) l.push(a.slice(i, i + 7)); had.set(id, l.length); } };
 // hitting something another game is in charge of: tell that game, so it takes the knock there too
 const ramming = (V, B) => { if (!net.role || !B) return null; const mine = me.car && !me.pas ? me.car : null; if (V.puppet) B.byAt = T0; else if (B.puppet) V.byAt = T0; const O = mine === V ? B : mine === B ? V : null; return O && (net.guest || O.puppet) ? { O, v: O.v.clone(), w: O.w.clone() } : null; };
 const rammed = (r, dv, pt, n) => {

@@ -65,9 +65,10 @@ async function selftest(win, out) {
     step('edits'); report.claudeDb = await ev('claude.use("db").then(d=>!!d.collection("edits"))');
     await ev('claude.use("db").then(d=>d.collection("edits").doc("s99").set({items:{"test@0,0":{n:"Test",t:[0,0,0,0,1,1,1]}}}))');
     report.saveWorks = !!JSON.parse(fs.readFileSync(editsFile(), 'utf8')).s99;
-    step('saved'); const fr = await ev('new Promise(r=>{let n=0;const t=performance.now();const f=()=>{if(++n<120)requestAnimationFrame(f);else r((performance.now()-t)/120)};requestAnimationFrame(f)})'); report.msPerFrame = Math.round(fr * 10) / 10;
+    step('saved'); const fr = await ev('new Promise(r=>{let n=0;const t=performance.now();const f=()=>{if(++n<120)requestAnimationFrame(f);else r((performance.now()-t)/120)};requestAnimationFrame(f);setTimeout(()=>r(-n),10000)})'); // Windows doesn't ask a covered window for pictures, so don't wait for ever
+    if (fr > 0) report.msPerFrame = Math.round(fr * 10) / 10; else { report.notDrawn = `only ${-fr} of 120 frames in 10 s`; report.window = { visible: win.isVisible(), focused: win.isFocused(), minimised: win.isMinimized() }; report.ticks = await ev('new Promise(r=>{const a=performance.now();let n=0;const i=setInterval(()=>{riverview.tick(1/60);if(++n===30){clearInterval(i);r(Math.round(performance.now()-a))}},1)})'); }
     if (process.env.RV_SCRIPT) { step('script'); report.script = await ev(fs.readFileSync(process.env.RV_SCRIPT, 'utf8')); } // a scenario to play out, for testing
-    fs.writeFileSync(out.replace(/\.json$/, '') + '.png', (await win.webContents.capturePage()).toPNG());
+    const pic = await Promise.race([win.webContents.capturePage(), wait(5000)]); if (pic) fs.writeFileSync(out.replace(/\.json$/, '') + '.png', pic.toPNG());
   } catch (e) { report.failed = String(e && e.stack || e); }
   if (over) return; report.errors = errors; report.webRequests = webTried; fs.writeFileSync(out, JSON.stringify(report, null, 1)); app.quit();
 }
