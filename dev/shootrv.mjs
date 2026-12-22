@@ -119,5 +119,5 @@ try {
     await ev("document.getElementById('bmap').click()"); await frames(3); await snap('s11-map'); await ev("document.getElementById('mapx').click()");
   }
   console.log(errs ? errs + ' ERRORS' : 'no errors');
-} catch (e) { console.log('FAILED', e.message); } finally { try { if (ws) await Promise.race([cmd('Browser.close'), sleep(3000)]); } catch { } edge.kill(); srv.close(); }
+} catch (e) { console.log('FAILED', e.message); } finally { try { if (ws) await Promise.race([cmd('Browser.close'), sleep(3000)]); } catch { } edge.kill(); srv.close(); for (let i = 0; i < 20; i++) { await sleep(250); try { fs.rmSync(prof, { recursive: true, force: true }); break; } catch { } } } // the browser's leftovers pile up otherwise
 process.exit(0);
