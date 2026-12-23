@@ -1,0 +1,6 @@
+// two players and the four everyday cars: same models parked and in traffic for both, and each car keeps its model when it is driven and handed over
+(async () => { const r = riverview, m = r.me, w = ms => new Promise(f => setTimeout(f, ms)), out = {}, till = async (f, ms) => { const t = performance.now(); while (!f() && performance.now() - t < ms) await w(50); return !!f(); };
+  r.net.name = 'Hosty'; await r.hostGame(); await till(() => r.mates.length, 60000); const g = r.mates[0], q = r.LAP[10]; await w(1500); r.person(true);
+  out.parked = r.parked.map(p => p.k).join('').length + ':' + r.parked.reduce((h, p) => (h * 31 + p.k * 7 + p.c.charCodeAt(2)) | 0, 7); out.traffic = r.cars.map(c => c.k + '.' + c.i).join(' '); out.cars = [];
+  for (const k of [...r.FAMILY, 1, 13]) { const p = r.parked.find(p => !p.gone && p.k === k), a = Math.atan2(-q.fz, q.fx); r.getIn({ V: p, from: 'parked' }); const V = m.car; V.ry = a; r.upright(V, q.x, q.z); await w(1500); V.v.set(0, 0, 0); r.getOut(true); m.x = q.x + 12; m.z = q.z + 12; const took = await till(() => g.car?.k === k, 12000); await w(400); out.cars.push([k, p.c, took, g.car?.k, g.car?.c]); await till(() => !g.car, 12000); await w(300); for (const L of [...r.left].filter(v => v.k === k)) { r.left.splice(r.left.indexOf(L), 1); r.unsolid(L.b); r.scrap(L); } await w(500); }
+  await w(1500); return out; })()

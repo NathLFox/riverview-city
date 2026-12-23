@@ -57,10 +57,14 @@ try {
   if (want.some(w => w.startsWith('m-'))) await (await import('./mind-test.mjs')).default({ cmd, ev, snap, frames, sleep, want });
   if (want.some(w => w.startsWith('r-'))) await (await import('./seats-test.mjs')).default({ ev, snap, sleep, want });
   if (want.includes('pad')) await (await import('./pad-test.mjs')).default({ cmd, ev, snap, sleep, until });
+  for (const k of ['carpics', 'carmix', 'carplay', 'buspics', 'busplay', 'vanpics', 'vanmix', 'sppics']) if (want.includes(k)) await (await import('./cars-test.mjs')).default[k]({ ev, snap, sleep, frames });
+  if (want.includes('posters')) await (await import('./trial-test.mjs')).posters({ ev, snap, sleep, frames });
+  for (const k of ['trial', 'trialpics']) if (want.includes(k)) await (await import('./trial-test.mjs')).default[k]({ ev, snap, sleep, frames });
+  for (const k of ['f1sum', 'f1two', 'fwpics']) if (want.includes(k)) await (await import('./f1two-test.mjs')).default[k]({ ev, snap, sleep, frames });
   for (const k of ['racepics', 'raceplay', 'raceids']) if (want.includes(k)) await (await import('./race-test.mjs')).default[k]({ ev, snap, sleep, frames });
   if (want.includes('world')) await (await import('./world-test.mjs')).default({ ev });
   if (want.includes('locked')) await (await import('./locked-test.mjs')).default({ ev, snap, sleep, frames });
-  for (const k of ['f1pics', 'f1play', 'f1flip', 'f1more']) if (want.includes(k)) await (await import('./f1-test.mjs')).default[k]({ ev, snap, sleep, frames });
+  for (const k of ['f1pics', 'f1play', 'f1flip', 'handling', 'f1more']) if (want.includes(k)) await (await import('./f1-test.mjs')).default[k]({ ev, snap, sleep, frames });
   if (want.includes('fixit')) await (await import('./repair-test.mjs')).default({ ev, snap, sleep, frames });
   if (want.includes('who')) await (await import('./who-test.mjs')).default({ ev, snap, sleep, frames });
   if (want.includes('racebefore')) await (await import('./race-before.mjs')).default({ ev, snap, sleep });

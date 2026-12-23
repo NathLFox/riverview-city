@@ -729,48 +729,77 @@ const loft = (b, st, sec, col, smooth = true, caps = true) => {
 const hull = ([, w, yb, ys, yc]) => [[w * .9, yb], [w * .985, lerp(yb, ys, .25)], [w, lerp(yb, ys, .5)], [w * .965, lerp(yb, ys, .82)], [w * .86, ys], [w * .66, lerp(ys, yc, .35) + .005], [w * .4, lerp(ys, yc, .85) + .01], [0, yc + .015]];
 const canopy = ([, w, yb, yt]) => [[w, yb], [w * .93, lerp(yb, yt, .4)], [w * .8, lerp(yb, yt, .8)], [w * .6, lerp(yb, yt, .97)], [0, yt + .012]], lid = ([, w, yb, yt]) => [[w * .81, lerp(yb, yt, .8) + .006], [w * .61, lerp(yb, yt, .97) + .014], [0, yt + .028]];
 const CARBON = '#15161a', TINT = '#111a21';
-const exotic = ({ len, w, body, glass, roof, ax, r = .34, rim = '#c9ccd1', sharp, more }) => {
-  const b = new Batch(), x0 = body[0][0], x1 = body.at(-1)[0]; loft(b, body, hull, '#fff', !sharp); loft(b, glass, canopy, TINT, !sharp); if (roof) loft(b, roof, lid, '#fff', !sharp, false);
-  b.box((x0 + x1) / 2, .12, 0, x1 - x0 - .5, .07, w * .84, CARBON).box(x1 - .22, .13, 0, .42, .035, w * .78, CARBON).box(x0 + .1, .2, 0, .3, .16, w * .7, CARBON); // floor, splitter, diffuser
-  for (const s of [-1, 1]) {
-    b.box((ax[0] + ax[1]) / 2, .11, s * (w / 2 - .05), ax[1] - ax[0] - .8, .07, .1, CARBON);
-    for (const x of ax) {
-      const disc = (rad, out, d, c, n) => b.geo(new T.CylinderGeometry(rad, rad, d, n).rotateX(PI / 2), mat4(x, r, s * (out - d / 2)), c), o = w / 2;
-      disc(r + .055, o - .015, .2, '#0b0c0e', 18); const smear = '#' + C(rim).clone().lerp(C('#2b2d32').clone(), .55).getHexString(); let at = b.p.length; disc(r, o, .27, CARBON, 18); wheelPart(b, at, x, r); at = b.p.length; disc(r * .76, o + .004, .05, '#2b2d32', 16);
-      for (let i = 0; i < 5; i++) b.geo(new T.BoxGeometry(r * .7, .05, .03).translate(r * .37, 0, 0).rotateZ(i * PI * .4 + .3), mat4(x, r, s * (o + .006)), rim); wheelPart(b, at, x, r, smear); disc(.06, o + .025, .04, rim, 8);
-    }
-  }
-  more(b); return { len, w, h: Math.max(...glass.map(g => g[3])) + .04, g: b.build() };
-};
-const wing = (b, x, y, span, chord, from, col = '#fff') => { b.box(x, y, 0, chord, .035, span, col).box(x - chord / 2, y + .02, 0, .03, .05, span, CARBON); for (const s of [-1, 1]) b.box(x, y - .07, s * span / 2, chord + .08, .17, .025, CARBON).box(x + .03, from, s * span * .3, .1, y - from, .03, CARBON); };
-const pair = (b, x, y, z, ...a) => { for (const s of [-1, 1]) b.box(x, y, s * z, ...a); };
-const LAMPS = { 3: [-.34, .5, -.02, .7], 4: [-.42, .47, -.02, .76], 5: [-.36, .48, -.02, .64], 6: [-.34, .52, -.02, .68], 7: [-.36, .48, -.02, .74] }; // where the lights sit: front x, y; back x, y
+const LAMPS = { 0: [-.1, .533, .03, .635, .8], 10: [-.055, .533, .035, .665, .86], 11: [-.1, .537, .045, .6, .8], 12: [-.07, .523, .03, .638, .8] }; // where the lights sit: front x, y; back x, y
 const lampAt = (o, k, L, f) => { const a = LAMPS[k]; if (!a) return o.set(f ? L / 2 : -L / 2, 0, 0); return f ? o.set(L / 2 + a[0], a[1] - .31, .55) : o.set(-L / 2 + a[2], a[3] - .34, .5); }; // x, lift, height scale
+// ---------- the sports cars: a Porsche Boxster (986), Lotus Elise (series 1), Toyota Supra (Mk4), McLaren F1 and Ferrari F355, modelled on photographs, no makers' badges ----------
+const sport = ({ len, w, body, cabin, shell = '#fff', ax, r = .32, rim = '#c9ccd1', spokes = 5, paint, cab, lamps, door, more }) => {
+  const b = new Batch(), L = len / 2, both = f => { f(-1); f(1); }, BLACK = '#121316', PI2 = PI * 2;
+  const smooth = st => { const S = [], n = st.length; for (let i = 0; i < n - 1; i++) for (let k = 0; k < 4; k++) S.push(st[i].map((v, e) => { const a = (st[i - 1] || st[i])[e], q = st[i + 1][e], d = (st[i + 2] || st[i + 1])[e], t = k / 4; return .5 * (2 * v + (q - a) * t + (2 * a - 5 * v + 4 * q - d) * t * t + (3 * v - a - 3 * q + d) * t * t * t); })); S.push(st[n - 1]); return S; };
+  const put = (p, col) => { const k = C(col); for (let i = 1; i < p.length - 1; i++) for (const o of [p[0], p[i], p[i + 1]]) { b.p.push(o[0], o[1], o[2]); b.n.push(o[3], o[4], o[5]); b.c.push(k.r, k.g, k.b); b.u.push(0, 0); } }, val = (o, [n, d]) => o[0] * n[0] + o[1] * n[1] + o[2] * n[2] - d;
+  const skin = (st, sec, base, fill) => { // a smooth skin through cross-sections, with shapes of other colours cut exactly into it; the first in the list wins
+    const patches = [], area = (col, pts, u, v, more) => { let A = 0; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; A += p[0] * q[1] - q[0] * p[1]; }); if (A < 0) pts = [...pts].reverse(); patches.push([col, [...pts.map((p, i) => { const q = pts[(i + 1) % pts.length], n = [0, 0, 0]; n[u] = p[1] - q[1]; n[v] = q[0] - p[0]; return [n, n[u] * p[0] + n[v] * p[1]]; }), ...more]]); };
+    fill({ side: (col, pts, z = .3) => both(s => area(col, pts, 0, 1, [[[0, 0, s], z]])), end: (d, col, pts, x) => both(s => area(col, pts.map(([z, y]) => [z * s, y]), 2, 1, [[[d, 0, 0], x]])), top: (col, pts, y) => both(s => area(col, pts.map(([x, z]) => [x, z * s]), 0, 2, [[[0, 1, 0], y]])),
+      rect: (a, e, y0, y1, c = 0) => c ? [[a + c, y0], [e - c, y0], [e, y0 + c], [e, y1 - c], [e - c, y1], [a + c, y1], [a, y1 - c], [a, y0 + c]] : [[a, y0], [e, y0], [e, y1], [a, y1]], disc: (x, y, r, q = r) => Array.from({ length: 12 }, (_, i) => [x + Math.cos(i / 12 * PI2) * r, y + Math.sin(i / 12 * PI2) * q]), both, L, BLACK });
+    const rings = smooth(st).map(s => { const h = sec(s); return [...h, ...h.slice(0, -1).reverse().map(([z, y]) => [-z, y])].map(([z, y]) => [s[0], y, z]); }), m = rings[0].length, I = []; for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < m - 1; j++) { const a = i * m + j, c = a + m; I.push(a, c, c + 1, a, c + 1, a + 1); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(rings.flat(2), 3)); g.setIndex(I); g.computeVertexNormals(); const G = g.toNonIndexed(), Q = G.attributes.position.array, N = G.attributes.normal.array, tris = []; for (let i = 0; i < Q.length; i += 9) tris.push([0, 3, 6].map(k => [Q[i + k], Q[i + k + 1], Q[i + k + 2], N[i + k], N[i + k + 1], N[i + k + 2]]));
+    for (const [R, d] of [[rings[0], -1], [rings.at(-1), 1]]) for (let j = 1; j < m - 1; j++) tris.push([R[0], ...(d < 0 ? [R[j], R[j + 1]] : [R[j + 1], R[j]])].map(o => [...o, d, 0, 0]));
+    for (const t of tris) { let bits = [t]; for (const [c, cut] of patches) { const next = []; for (const bit of bits) { if (cut.some(q => bit.every(o => val(o, q) <= 1e-6))) { next.push(bit); continue; } let p = bit; for (const q of cut) { if (p.every(o => val(o, q) >= -1e-6)) continue; const yes = [], no = []; p.forEach((o, i) => { const e = p[(i + 1) % p.length], a = val(o, q), z = val(e, q); (a >= 0 ? yes : no).push(o); if (a >= 0 !== z >= 0) { const f = o.map((k, j) => lerp(k, e[j], a / (a - z))); yes.push(f); no.push(f); } }); if (no.length > 2) next.push(no); p = yes; if (p.length < 3) break; } if (p.length > 2) put(p, c); } bits = next; } for (const p of bits) put(p, base); }
+  };
+  const S = smooth(body), wide = x => { let i = 0; while (i < S.length - 2 && S[i + 1][0] < x) i++; return lerp(S[i][1], S[i + 1][1], clamp((x - S[i][0]) / (S[i + 1][0] - S[i][0]), 0, 1)); };
+  skin(body, hull, '#fff', k => { for (const x of ax) k.side(BLACK, Array.from({ length: 15 }, (_, i) => { const a = lerp(-.5, PI + .5, i / 14); return [x + Math.cos(a) * (r + .035), r + Math.sin(a) * (r + .035)]; }), w / 2 - .2); paint(k); k.side(CARBON, k.rect(ax[0], ax[1], .05, .185)); for (const x of [door.f, door.b]) k.side(BLACK, k.rect(x - .005, x + .005, .2, 1)); });
+  skin(cabin, canopy, shell, cab);
+  b.box((ax[0] + ax[1]) / 2, .11, 0, ax[1] - ax[0] - .1, .08, w * .84, CARBON).box(0, .14, 0, len - .7, .1, w * .5, CARBON);
+  for (const x of ax) for (const s of [-1, 1]) { const o = wide(x) + .012, disc = (rad, out, d, c, n) => b.geo(new T.CylinderGeometry(rad, rad, d, n).rotateX(PI / 2), mat4(x, r, s * (out - d / 2)), c), smear = '#' + C(rim).clone().lerp(C('#2b2d32').clone(), .55).getHexString(); let at = b.p.length; disc(r, o, .27, CARBON, 18); wheelPart(b, at, x, r); at = b.p.length; disc(r * .74, o + .004, .05, '#2b2d32', 16);
+    for (let i = 0; i < spokes; i++) b.geo(new T.BoxGeometry(r * .7, r * .19, .03).translate(r * .37, 0, 0).rotateZ(i * PI2 / spokes + .3), mat4(x, r, s * (o + .006)), rim); b.geo(new T.TorusGeometry(r * .72, .014, 4, 18), mat4(x, r, s * (o + .012)), rim); wheelPart(b, at, x, r, smear); disc(.05, o + .025, .04, rim, 8); }
+  const pipe = (z, y, rad = .045, x = -L) => b.geo(new T.CylinderGeometry(rad, rad, .16, 10).rotateZ(PI / 2), mat4(x, y, z), '#9a9da2').geo(new T.CylinderGeometry(rad * .75, rad * .75, .01, 10).rotateZ(PI / 2), mat4(x - .082, y, z), '#08090a');
+  const plates = (yf, yb, xf = L, xb = -L) => b.box(xf + .012, yf, 0, .02, .1, .46, '#eceae2').box(xb - .012, yb, 0, .02, .1, .46, '#eeb81c');
+  more({ b, L, both, BLACK, pipe, plates, mirror: (x, y, z, col = '#fff') => both(s => b.box(x, y, s * z, .1, .09, .17, col).box(x - .053, y + .012, s * z, .006, .066, .14, '#8fa0aa').box(x + .01, y - .02, s * (z - .1), .05, .035, .12, col)) });
+  const [front, back] = [0, 1].map(i => { const l = new Batch(); both(s => lamps[i](l, s)); return l.build(); });
+  return { len, w, h: Math.max(...cabin.map(g => g[3])) + .02, g: b.build(), lamps: [front, back], doors: [{ y0: .2, ...door }] };
+};
+const SPLIT = '#ff2018', SPLENS = '#cfdade', SPAMB = '#dd7a1a', SPRED = '#a3161a', orb = (l, x, y, z, r, col, d) => l.geo(new T.CylinderGeometry(r, r, .02, 12).rotateZ(PI / 2), mat4(x, y, z), col);
 KIND.push(
-  exotic({ len: 4.4, w: 1.92, ax: [-1.25, 1.32], // Cavallo GT
-    body: [[-2.2, .78, .34, .78, .8], [-1.9, .9, .2, .86, .83], [-1.25, .95, .14, .92, .84], [-.5, .9, .13, .77, .78], [.5, .88, .13, .7, .71], [1.3, .93, .14, .76, .6], [1.9, .84, .16, .58, .5], [2.2, .6, .22, .4, .42]],
-    glass: [[-1.75, .5, .78, .84], [-.95, .7, .74, 1.01], [-.25, .75, .72, 1.12], [.3, .75, .68, 1.09], [.8, .74, .64, .9], [1.25, .7, .56, .63]], roof: [[-1.3, .62, .76, .93], [-.8, .71, .74, 1.04], [-.25, .75, .72, 1.12], [.2, .75, .69, 1.1]],
-    more: b => { pair(b, -.62, .4, .885, .5, .26, .06, CARBON); b.box(-2.2, .46, 0, .04, .1, 1.2, CARBON).box(-2.22, .5, 0, .04, .11, .5, '#f2c83a').box(2.1, .24, 0, .14, .1, .8, CARBON); pair(b, -2.2, .24, .42, .12, .08, .08, '#c9ccd1'); for (let i = 0; i < 4; i++) b.box(-1.5 - i * .1, .85 - i * .006, 0, .04, .03, .7, CARBON); } }),
-  exotic({ len: 4.6, w: 2.02, ax: [-1.3, 1.42], sharp: true, r: .35, rim: '#b99a4a', // Toro Furioso
-    body: [[-2.3, .9, .36, .9, .9], [-1.95, .97, .2, .95, .93], [-1.1, 1, .14, .95, .9], [-.4, .96, .13, .79, .8], [.5, .93, .13, .7, .71], [1.42, .97, .14, .74, .58], [2.05, .9, .16, .5, .46], [2.3, .74, .2, .36, .38]],
-    glass: [[-1.55, .55, .84, .93], [-.55, .74, .76, 1.08], [.15, .75, .7, 1.11], [1.35, .74, .55, .6]], roof: [[-1.2, .64, .8, .99], [-.55, .74, .76, 1.08], [.15, .75, .7, 1.11]],
-    more: b => { wing(b, -2.1, 1.22, 1.8, .36, .9); pair(b, -.72, .72, .86, .75, .2, .2, CARBON); pair(b, -.6, .3, .95, .55, .22, .05, CARBON); b.box(-2.3, .42, 0, .04, .16, 1.5, CARBON).box(-2.32, .46, 0, .04, .11, .5, '#f2c83a').box(2.2, .2, 0, .16, .1, 1.1, CARBON); pair(b, -2.3, .26, .22, .14, .1, .1, '#c9ccd1'); for (let i = 0; i < 5; i++) b.box(-1.5 - i * .13, .93, 0, .05, .035, .95, CARBON); } }),
-  exotic({ len: 4.9, w: 2, ax: [-1.4, 1.5], // Kestrel V12
-    body: [[-2.45, .72, .36, .7, .73], [-2.05, .88, .2, .8, .8], [-1.4, .98, .14, .9, .84], [-.5, .93, .13, .77, .78], [.6, .92, .13, .71, .71], [1.5, .97, .14, .77, .6], [2.1, .86, .16, .57, .5], [2.45, .58, .22, .38, .4]],
-    glass: [[-2.05, .42, .78, .82], [-1.15, .68, .77, .99], [-.35, .77, .73, 1.12], [.25, .77, .69, 1.1], [.85, .76, .64, .89], [1.4, .68, .55, .62]], roof: [[-.9, .72, .76, 1.04], [-.35, .77, .73, 1.12], [.2, .77, .7, 1.105]],
-    more: b => { pair(b, -.7, .36, .92, .7, .2, .06, CARBON); b.box(-2.44, .42, 0, .04, .14, 1.1, CARBON).box(-2.46, .46, 0, .04, .11, .5, '#f2c83a').box(2.36, .24, 0, .14, .08, .7, CARBON).box(-2.2, .85, 0, .26, .03, 1.5, '#fff'); pair(b, -2.2, .76, .7, .1, .1, .04, CARBON); pair(b, -2.44, .26, .16, .12, .09, .09, '#c9ccd1'); pair(b, 1.85, .57, .3, .5, .02, .16, CARBON); } }),
-  exotic({ len: 4.5, w: 1.96, ax: [-1.28, 1.36], rim: '#7d828b', // Merlin LM
-    body: [[-2.25, .84, .36, .82, .84], [-1.9, .92, .2, .88, .86], [-1.28, .96, .14, .93, .86], [-.5, .88, .13, .78, .78], [.5, .87, .13, .72, .72], [1.36, .94, .14, .78, .61], [1.95, .84, .16, .59, .51], [2.25, .56, .22, .4, .42]],
-    glass: [[-1.7, .42, .82, .9], [-.9, .62, .76, 1.07], [-.2, .72, .73, 1.16], [.35, .72, .7, 1.12], [.85, .72, .65, .9], [1.3, .64, .56, .64]], roof: [[-1.3, .52, .8, 1], [-.8, .64, .76, 1.09], [-.2, .72, .73, 1.16], [.25, .72, .71, 1.13]],
-    more: b => { wing(b, -2.12, 1.12, 1.7, .34, .84); b.box(-.75, 1.1, 0, .9, .13, .3, '#fff').box(-.29, 1.115, 0, .03, .11, .24, CARBON); pair(b, -.6, .38, .87, .55, .24, .06, CARBON); b.box(-2.25, .4, 0, .04, .2, 1.4, CARBON).box(-2.27, .46, 0, .04, .11, .5, '#f2c83a').box(2.14, .23, 0, .14, .1, .85, CARBON); pair(b, -2.25, .58, .12, .12, .09, .09, '#d9b45a'); pair(b, 1.7, .62, .33, .4, .02, .2, CARBON); } }),
-  exotic({ len: 4.7, w: 2.04, ax: [-1.38, 1.46], r: .36, rim: '#d9b45a', // Nordvik One
-    body: [[-2.35, .88, .42, .8, .76], [-1.95, .97, .22, .92, .82], [-1.38, 1, .14, .99, .82], [-.55, .86, .13, .72, .77], [.5, .84, .13, .64, .7], [1.46, .99, .14, .83, .56], [2.05, .9, .16, .56, .42], [2.35, .66, .2, .34, .34]],
-    glass: [[-2.2, .1, .76, .86], [-1.2, .46, .76, 1.0], [-.35, .62, .74, 1.1], [.25, .66, .69, 1.09], [.85, .64, .62, .9], [1.5, .5, .5, .58]],
-    more: b => { wing(b, -2.2, 1.14, 1.9, .42, .8, CARBON); b.box(-1.5, .9, 0, 1.3, .2, .03, CARBON); pair(b, -.45, .2, .9, 1.3, .3, .04, CARBON); pair(b, -.3, .13, .97, 1.9, .05, .12, '#d9b45a'); b.box(-2.34, .42, 0, .05, .22, 1.5, CARBON).box(-2.37, .48, 0, .04, .11, .5, '#f2c83a').box(2.2, .16, 0, .34, .04, 1.5, '#d9b45a').box(-2.35, .74, 0, .05, .03, 1.5, '#ff2018'); b.box(-2.36, .62, 0, .1, .08, .22, '#c9ccd1'); } }));
+  sport({ len: 4.32, w: 1.8, ax: [-1.135, 1.28], r: .32, shell: '#1d1e21', // Boxster: the same soft curve front and back, "fried egg" headlamps, a black fabric hood
+    body: [[-2.16, .66, .32, .68, .73], [-2.03, .79, .22, .79, .83], [-1.6, .875, .16, .87, .885], [-1.135, .895, .15, .89, .895], [-.5, .875, .14, .84, .865], [.1, .865, .14, .8, .835], [.7, .87, .14, .79, .8], [1.28, .89, .15, .8, .72], [1.7, .835, .16, .685, .625], [1.98, .72, .18, .555, .54], [2.16, .5, .22, .44, .455]],
+    cabin: [[-1.3, .46, .85, .89], [-.95, .61, .85, 1.05], [-.5, .675, .84, 1.2], [-.1, .69, .82, 1.265], [.2, .69, .8, 1.235], [.55, .685, .78, 1.05], [1, .62, .74, .775]], door: { f: .84, b: -.5, belt: .84, top: 1.2, gf: .55, up: false },
+    paint: ({ side, end, top, rect, disc, BLACK }) => { end(1, SPAMB, [[.4, .475], [.7, .5], [.72, .55], [.42, .53]], 1.5); end(1, '#8fa1aa', [[.42, .53], [.72, .55], [.755, .64], [.7, .7], [.58, .7], [.44, .6]], 1.45); end(1, '#33383d', [[.4, .465], [.72, .49], [.775, .64], [.71, .712], [.57, .712], [.425, .61]], 1.44); end(1, BLACK, rect(.3, .56, .25, .33, .03), 1.6);
+      end(-1, SPRED, [[.42, .63], [.82, .6], [.84, .68], [.42, .69]], 1.7); end(-1, SPAMB, [[.42, .69], [.84, .68], [.8, .76], [.5, .75]], 1.7); top(BLACK, rect(-1.45, -1.41, 0, .2), .5); side(BLACK, [[-.72, .52], [-.62, .52], [-.55, .68], [-.6, .74], [-.7, .72]]); side(SPAMB, rect(1.66, 1.78, .5, .535)); side('#9fa3a8', rect(-.44, -.3, .73, .755)); },
+    cab: ({ side, top, rect }) => { top(TINT, [[.27, 0], [.27, .5], [.9, .54], [.9, 0]], .7); side(TINT, [[-.42, .87], [.72, .85], [.3, 1.13], [-.1, 1.165], [-.36, 1.12]], .3); top('#fff', [[.17, 0], [.17, .75], [1.1, .75], [1.1, 0]], .7); top('#2b3238', rect(-.98, -.66, 0, .36, .05), 1); },
+    lamps: [(l, s) => l.box(1.87, .575, s * .58, .05, .07, .17, '#fff', -s * .7), (l, s) => l.box(-2.16, .655, s * .53, .03, .05, .2, SPLIT)], more: ({ plates, pipe, mirror }) => { plates(.36, .5, 2.16, -2.15); pipe(0, .27, .055, -2.1); mirror(.6, .86, .92); } }),
+  sport({ len: 3.73, w: 1.74, ax: [-1.155, 1.145], r: .3, spokes: 6, // Elise: tiny, tall wings with oval lamps, a black top and a scoop behind each door
+    body: [[-1.865, .68, .36, .74, .77], [-1.75, .79, .26, .83, .84], [-1.155, .865, .16, .88, .85], [-.6, .83, .14, .78, .8], [-.1, .8, .13, .67, .76], [.4, .815, .13, .68, .73], [.8, .84, .13, .73, .68], [1.145, .855, .14, .745, .61], [1.5, .79, .16, .62, .52], [1.75, .64, .18, .48, .45], [1.865, .46, .22, .38, .39]],
+    cabin: [[-1.15, .42, .79, .85], [-.75, .585, .78, 1.01], [-.35, .65, .76, 1.115], [0, .66, .74, 1.13], [.25, .655, .72, 1.05], [.6, .64, .69, .87], [.98, .54, .64, .67]], door: { f: .62, b: -.4, belt: .74, top: 1.08, gf: .4, up: false },
+    paint: ({ side, end, top, rect, disc, BLACK }) => { top(SPLENS, disc(1.42, .6, .15, .1), .5); top(BLACK, disc(1.42, .6, .17, .12), .5); top(SPAMB, disc(1.6, .36, .045), .3); end(1, BLACK, rect(-.1, .3, .27, .365, .03), 1.7); top(BLACK, [[1.02, .05], [1.02, .3], [1.22, .24], [1.22, .05]], .5);
+      for (const [z, c] of [[.42, SPRED], [.575, SPAMB]]) { end(-1, c, disc(z, .665, .058), 1.7); end(-1, BLACK, disc(z, .665, .07), 1.7); } end(-1, BLACK, rect(-.1, .55, .37, .5, .04), 1.75); side(BLACK, [[-.62, .5], [-.5, .5], [-.44, .6], [-.5, .68], [-.6, .66]]); side(BLACK, [[-.4, .27], [.75, .25], [.72, .29], [-.4, .31]]); top(BLACK, rect(-1.6, -1.25, 0, .42), .6); },
+    cab: ({ side, top, rect }) => { top(TINT, [[.16, 0], [.16, .5], [.82, .49], [.82, 0]], .62); side(TINT, [[-.3, .79], [.66, .74], [.25, .98], [0, 1.04], [-.28, 1.03]], .3); top('#17181b', [[-.36, 0], [-.36, .75], [.9, .75], [.9, 0]], .62); top(TINT, rect(-.72, -.45, 0, .34), .9); },
+    lamps: [(l, s) => l.box(1.5, .6, s * .6, .05, .07, .1, '#fff', -s * .5), (l, s) => orb(l, -1.865, .665, s * .42, .045, SPLIT)], more: ({ b, plates, pipe, mirror }) => { plates(.24, .53, 1.84, -1.865); pipe(-.06, .3, .04, -1.8); pipe(.06, .3, .04, -1.8); mirror(.45, .78, .84); b.box(-1.8, .85, 0, .1, .025, 1.15, '#fff'); } }),
+  sport({ len: 4.52, w: 1.82, ax: [-1.25, 1.3], r: .33, // Supra: a long rounded bonnet, big oval lamps, four round lights a side and the tall hoop of a wing
+    body: [[-2.26, .7, .34, .74, .79], [-2.12, .82, .24, .88, .9], [-1.7, .89, .17, .935, .93], [-1.25, .91, .15, .935, .92], [-.6, .89, .14, .87, .885], [0, .875, .14, .83, .865], [.6, .875, .14, .81, .835], [1.3, .91, .15, .8, .765], [1.75, .865, .16, .7, .685], [2.05, .75, .18, .585, .595], [2.26, .52, .22, .46, .49]],
+    cabin: [[-2, .38, .88, .92], [-1.5, .56, .89, 1.06], [-1, .65, .87, 1.195], [-.5, .69, .85, 1.265], [-.1, .7, .83, 1.255], [.3, .7, .81, 1.11], [.88, .65, .77, .82]], door: { f: .74, b: -.6, belt: .86, top: 1.2, gf: .45, up: false },
+    paint: ({ side, end, top, rect, disc, BLACK }) => { end(1, SPLENS, [[.42, .52], [.66, .54], [.77, .6], [.75, .67], [.62, .67], [.45, .6]], 1.6); end(1, '#23262b', [[.4, .505], [.67, .525], [.79, .59], [.77, .685], [.6, .685], [.42, .615]], 1.6); end(1, BLACK, rect(-.1, .36, .28, .39, .05), 1.8); end(1, SPAMB, rect(.44, .58, .31, .37, .02), 1.8); end(1, BLACK, rect(.4, .62, .29, .39, .03), 1.8);
+      [[.36, '#d9d5cb'], [.485, SPRED], [.61, SPRED], [.735, SPAMB]].forEach(([z, c]) => end(-1, c, disc(z, .7, .052), 1.7)); end(-1, '#241013', rect(.29, .81, .63, .77, .06), 1.7); side(BLACK, disc(-.78, .46, .05, .08)); side(SPAMB, rect(1.72, 1.85, .47, .505)); side(BLACK, rect(-.5, -.36, .74, .77)); },
+    cab: ({ side, top, rect }) => { top(TINT, [[.02, 0], [.02, .5], [.79, .56], [.79, 0]], .75); side(TINT, [[-.52, .91], [.52, .87], [.12, 1.13], [-.3, 1.17], [-.52, 1.16]], .3); side(TINT, [[-1.2, .94], [-.58, .915], [-.58, 1.15], [-.8, 1.11]], .3); top(TINT, [[-1.75, 0], [-1.75, .34], [-.82, .46], [-.82, 0]], .9); },
+    lamps: [(l, s) => l.box(1.98, .56, s * .6, .05, .07, .15, '#fff', -s * .62), (l, s) => { for (const z of [.485, .61]) orb(l, -2.26, .7, s * z, .04, SPLIT); }], more: ({ b, L, both, plates, pipe, mirror }) => { plates(.42, .5, 2.24, -2.25); pipe(.46, .27, .07, -2.2); mirror(.5, .88, .93); b.box(-2.05, 1.17, 0, .26, .035, 1.36, '#fff').box(-2.17, 1.19, 0, .03, .035, 1.36, '#fff'); both(s => b.geo(new T.BoxGeometry(.24, .34, .045).rotateX(-s * .16), mat4(-2.03, 1.02, s * .685), '#fff')); } }),
+  sport({ len: 4.29, w: 1.84, ax: [-1.45, 1.27], r: .33, // McLaren F1: a teardrop cabin with the driver in the middle, a scoop on the roof, dark glass lamps
+    body: [[-2.145, .78, .4, .8, .8], [-2.03, .86, .28, .865, .86], [-1.45, .915, .16, .905, .875], [-.9, .9, .14, .84, .85], [-.3, .865, .13, .745, .8], [.3, .86, .13, .71, .76], [.8, .885, .13, .735, .7], [1.27, .915, .14, .75, .62], [1.7, .855, .15, .61, .515], [2, .69, .18, .455, .43], [2.145, .48, .22, .36, .375]],
+    cabin: [[-1.8, .26, .84, .88], [-1.25, .48, .84, 1], [-.7, .61, .81, 1.1], [-.2, .67, .76, 1.14], [.2, .68, .72, 1.1], [.65, .66, .67, .93], [1.22, .5, .59, .635]], door: { f: .86, b: -.48, belt: .78, top: 1.08, gf: .5, up: true },
+    paint: ({ side, end, top, rect, disc, BLACK }) => { top(SPLENS, disc(1.62, .6, .06), .4); top(SPLENS, disc(1.71, .47, .055), .4); top('#1a1d21', [[1.44, .68], [1.62, .76], [1.86, .5], [1.84, .38], [1.72, .36]], .4); end(1, SPAMB, rect(.42, .58, .355, .385), 1.7); end(1, BLACK, rect(.2, .52, .24, .32, .03), 1.7); top(BLACK, [[1.22, .1], [1.22, .28], [1.27, .28], [1.27, .1]], .4);
+      end(-1, SPAMB, disc(.66, .69, .068), 1.8); end(-1, SPRED, disc(.505, .69, .068), 1.8); end(-1, BLACK, rect(-.1, .755, .6, .78, .05), 1.8); for (const y of [.53, .475]) for (const [a, e] of [[.04, .24], [.29, .49], [.54, .72]]) end(-1, BLACK, rect(a, e, y, y + .028), 1.8); end(-1, CARBON, rect(-.1, .46, .2, .44, .04), 1.8);
+      side('#0b0c0e', [[-.55, .6], [-.42, .42], [-.5, .34], [-.86, .62], [-.8, .7]]); for (const x of [-1.72, -1.78, -1.84, -1.9]) top(BLACK, rect(x, x + .03, 0, .3), .5); side(SPAMB, disc(.93, .56, .025)); },
+    cab: ({ side, top, rect }) => { top(TINT, [[.08, 0], [.08, .47], [.6, .545], [.98, .46], [.98, 0]], .55); side(TINT, [[-.42, .83], [.74, .75], [.3, .95], [.02, 1.02], [-.4, 1.02]], .3); side(TINT, [[-.95, .88], [-.48, .845], [-.48, 1.01], [-.68, .99]], .3); top(TINT, [[-1.4, .07], [-1.4, .24], [-.62, .38], [-.62, .07]], .85); },
+    lamps: [(l, s) => { l.box(1.655, .59, s * .6, .05, .05, .07, '#fff', -s * .5).box(1.755, .555, s * .47, .05, .05, .07, '#fff', -s * .4); }, (l, s) => { orb(l, -2.15, .69, s * .505, .055, SPLIT); }], more: ({ b, plates, pipe, mirror }) => { plates(.33, .3, 2.13, -2.1); for (const z of [-.21, -.32, .21, .32]) pipe(z, .32, .04, -2.06); mirror(.62, .84, .88); b.box(-.42, 1.13, 0, .7, .05, .26, '#fff').box(-.06, 1.125, 0, .03, .05, .22, '#0b0c0e'); } }),
+  sport({ len: 4.25, w: 1.92, ax: [-1.25, 1.2], r: .33, // F355: a low wedge nose, scooped flanks, sails either side of the rear window and four round tail lamps
+    body: [[-2.125, .76, .32, .79, .82], [-2.02, .87, .23, .875, .885], [-1.7, .93, .17, .905, .885], [-1.25, .955, .15, .92, .88], [-.6, .93, .14, .84, .845], [0, .9, .13, .77, .8], [.6, .9, .13, .74, .755], [1.2, .935, .14, .755, .675], [1.65, .885, .16, .645, .59], [1.95, .78, .18, .53, .51], [2.125, .6, .22, .43, .44]],
+    cabin: [[-1.75, .56, .85, .885], [-1.15, .645, .85, 1.02], [-.6, .69, .83, 1.13], [-.15, .705, .79, 1.165], [.2, .705, .77, 1.13], [.6, .7, .73, .96], [1.08, .62, .67, .7]], door: { f: .8, b: -.42, belt: .8, top: 1.1, gf: .5, up: false },
+    paint: ({ side, end, top, rect, disc, BLACK }) => { end(1, BLACK, rect(-.1, .36, .32, .415, .03), 1.8); end(1, SPLENS, [[.46, .37], [.69, .39], [.7, .45], [.46, .43]], 1.7); top(BLACK, [[1.46, .3], [1.46, .66], [1.468, .66], [1.468, .3]], .4); top(BLACK, [[1.78, .3], [1.78, .6], [1.788, .6], [1.788, .3]], .4); // the edges of the pop-up lamps
+      for (const z of [.47, .655]) { end(-1, SPAMB, disc(z, .665, .03), 1.8); end(-1, SPRED, disc(z, .665, .07), 1.8); end(-1, BLACK, disc(z, .665, .082), 1.8); } end(-1, BLACK, rect(0, .8, .775, .815), 1.8); end(-1, BLACK, rect(0, .62, .4, .425), 1.8); for (let i = 0; i < 6; i++) top(BLACK, rect(-1.98 + i * .065, -1.95 + i * .065, 0, .48), .5);
+      side('#0b0c0e', [[-.86, .36], [-.66, .36], [-.34, .56], [-.72, .63], [-.84, .6]]); side(BLACK, rect(-.7, .95, .3, .31)); },
+    cab: ({ side, top, rect }) => { top(TINT, [[.08, 0], [.08, .5], [.6, .57], [.88, .55], [.88, 0]], .62); side(TINT, [[-.36, .86], [.68, .79], [.25, 1.0], [0, 1.06], [-.36, 1.05]], .3); side(TINT, [[-.88, .9], [-.42, .87], [-.42, 1.045], [-.6, 1.02]], .3); top(TINT, [[-1.28, 0], [-1.28, .36], [-.62, .43], [-.62, 0]], .85); for (let i = 0; i < 4; i++) top('#121316', rect(-1.65 + i * .08, -1.61 + i * .08, 0, .4), .8); },
+    lamps: [(l, s) => l.box(2.085, .41, s * .57, .06, .045, .18, '#fff', -s * .55), (l, s) => { for (const z of [.47, .655]) orb(l, -2.12, .665, s * z, .05, SPLIT); }], more: ({ b, both, plates, pipe, mirror }) => { plates(.24, .5, 2.1, -2.12); both(s => { pipe(s * .42, .27, .038, -2.06); pipe(s * .52, .27, .038, -2.06); }); mirror(.58, .82, .92); b.box(-2.03, .885, 0, .16, .025, 1.45, '#fff'); } }));
 // ---------- the Formula 1 car: modelled on photographs of the 1996 Ferrari F310 (no sponsors' marks) ----------
-const F1K = 8, F1CAR = { len: 4.36, w: 2, h: 1.02, ax: [1.2, -1.66], front: [.84, .16, .325], back: [.79, .2, .33], steer: .42 }; // axles; for each end: how far out the wheel sits, half its width, its radius
-KIND.push((() => {
-  const b = new Batch(), RED = '#fff', WHITE = '#f1f0ea', BLACK = '#17181b', GOLD = '#c39a4c', YEL = '#f4c21d', DARK = '#0c0d0f'; // pure white takes the car's own paint
+const F1K = 8, FWK = 9, isF1 = k => k === F1K || k === FWK, F1CAR = { len: 4.36, w: 2, h: 1.02, ax: [1.2, -1.66], front: [.84, .16, .325], back: [.79, .2, .33], steer: .42 }; // axles; for each end: how far out the wheel sits, half its width, its radius
+const f1Kit = b => { // what both cars are made with
+  const WHITE = '#f1f0ea', BLACK = '#17181b', GOLD = '#c39a4c', YEL = '#f4c21d', DARK = '#0c0d0f';
   const skin = (B, st, ...a) => loft(B, st[0][0] < st.at(-1)[0] ? st : [...st].reverse(), ...a);
   const smoothed = st => { const S = [], n = st.length; for (let i = 0; i < n - 1; i++) for (let k = 0; k < 4; k++) S.push(st[i].map((v, e) => { const a = (st[i - 1] || st[i])[e], q = st[i + 1][e], d = (st[i + 2] || st[i + 1])[e], t = k / 4; return .5 * (2 * v + (q - a) * t + (2 * a - 5 * v + 4 * q - d) * t * t + (3 * v - a - 3 * q + d) * t * t * t); })); S.push(st[n - 1]); return S; };
   const ringAt = (st, sec, x) => { const S = smoothed(st), up = S[0][0] < S.at(-1)[0] ? 1 : -1; let i = 0; while (i < S.length - 2 && (S[i + 1][0] - x) * up < 0) i++; const t = clamp((x - S[i][0]) / (S[i + 1][0] - S[i][0]), 0, 1); return sec(S[i].map((v, e) => lerp(v, S[i + 1][e], t))); };
@@ -780,12 +809,25 @@ KIND.push((() => {
   const onTop = (st, sec, x0, x1, z0, z1, col, up = .009) => { const n = Math.max(1, Math.ceil(Math.abs(z1 - z0) / .05)), Y = (x, z) => [x, topAt(st, sec, x, z) + up, z], a = Math.min(x0, x1), c = Math.max(x0, x1), l = Math.min(z0, z1), d = Math.abs(z1 - z0) / n; for (let i = 0; i < n; i++) face([Y(a, l + i * d), Y(a, l + (i + 1) * d), Y(c, l + (i + 1) * d), Y(c, l + i * d)], col); };
   const onSide = (at, x0, x1, y0, y1, col, out = .008) => { for (const s of [-1, 1]) { const P = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => [x, y, s * (at(x, y) + out)]); face(s > 0 ? P : P.reverse(), col); } };
   const disc = (at, x, y, rx, ry, col, out) => { for (const s of [-1, 1]) { const P = Array.from({ length: 14 }, (_, i) => { const a = i / 14 * PI * 2 * s, X = x + Math.cos(a) * rx, Y = y + Math.sin(a) * ry; return [X, Y, s * (at(X, Y) + out)]; }); face(P, col); } };
-  const oval = (x, rx, rz, col, up) => { const n = 20, P = i => { const a = i / n * PI * 2, X = x + Math.cos(a) * rx, Z = Math.sin(a) * rz; return [X, topAt(tub, hull, X, Z) + up, Z]; }; for (let i = 0; i < n / 2; i++) { const a = P(i + n / 4), c = P(i + 1 + n / 4), d = P(n + n / 4 - i - 1), e = P(n + n / 4 - i); face([a, e, d, c].map(q => q), col); } }; // a badge laid over the nose
   const rod = (p, q, t = .022, c = BLACK) => { for (const s of [-1, 1]) { const A = new V3(p[0], p[1], p[2] * s), D = new V3(q[0], q[1], q[2] * s).sub(A), L = D.length(), m = new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(new V3(1, 0, 0), D.clone().normalize())); m.setPosition(A.addScaledVector(D, .5)); b.geo(new T.BoxGeometry(L, t * .6, t * 1.4), m, c); } };
   const plate = (pts, z, w, col) => { for (const s of [-1, 1]) { const S = new T.Shape(); pts.forEach(([x, y], i) => i ? S.lineTo(x, y) : S.moveTo(x, y)); b.geo(new T.ExtrudeGeometry(S, { depth: w, bevelEnabled: false }).translate(0, 0, s * z - w / 2), null, col); } };
   const blade = (x, y, z, chord, t, span, tilt, col) => b.geo(new T.BoxGeometry(chord, t, span).rotateZ(tilt), mat4(x, y, z), col);
   const slab = ([, w, yb, ys]) => [[w * .8, yb], [w, yb + .06], [w, lerp(yb, ys, .5)], [w * .98, ys - .07], [w * .8, ys - .012], [w * .4, ys], [0, ys + .006]];
   const off = (s, cz) => ({ geo: (g, m, c) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + s * cz(p.getX(i))); b.geo(g, m, c); } });
+  const wheels4 = (RIM = GOLD, SPOKE = GOLD, lip = .014) => { // fat slicks on coloured rims
+  const smear = '#' + C(SPOKE).clone().lerp(C(DARK).clone(), .5).getHexString();
+  for (const [x, [z, h, r], turns] of [[F1CAR.ax[0], F1CAR.front, true], [F1CAR.ax[1], F1CAR.back, false]]) for (const s of [-1, 1]) {
+    const part = (f, blur) => { const a = b.p.length; f(); wheelPart(b, a, x, r, blur, turns ? z : 0); }, at = mat4(x, r, s * z), o = s * h, R = r * .63, tube = (pts, c) => b.geo(new T.LatheGeometry(pts.map(([p, q]) => new T.Vector2(p, q)), 28).rotateX(PI / 2), at, c);
+    part(() => tube([[R, -h + .02], [r * .9, -h], [r * .975, -h + .025], [r, -h + .07], [r, h - .07], [r * .975, h - .025], [r * .9, h], [R, h - .02]], '#1a1b1e')); part(() => b.geo(new T.CylinderGeometry(R, R, h * 2 - .1, 20).rotateX(PI / 2), at, DARK));
+    part(() => { for (const f of [0, PI]) for (let i = 0; i < 5; i++) { const a = f + i * .17, q = [r * .73, r * .84], P = (rad, t) => [x + Math.cos(t) * rad, r + Math.sin(t) * rad, s * (z + h) + s * .003], Q = [P(q[0], a), P(q[1], a), P(q[1], a + .11), P(q[0], a + .11)]; face(s > 0 ? Q : Q.reverse(), '#d9b21f'); } }, '#3a3420'); // the tyre maker's yellow lettering
+    const rim = () => { b.geo(new T.TorusGeometry(R * .96, lip, 6, 28), mat4(x, r, s * z + o * .93), RIM); b.geo(new T.CylinderGeometry(R * .97, R * .8, .05, 24, 1, true).rotateX(PI / 2 * s), mat4(x, r, s * z + o * .8), RIM); }; if (RIM !== SPOKE) part(rim); part(() => { if (RIM === SPOKE) rim(); for (let i = 0; i < 10; i++) b.geo(new T.BoxGeometry(R * .8, .018, .02).translate(R * .52, 0, 0).rotateZ(i * PI / 5 + (i % 2 ? .12 : -.12)), mat4(x, r, s * z + o * .84), SPOKE); }, smear); part(() => b.geo(new T.CylinderGeometry(.045, .045, .05, 8).rotateX(PI / 2), mat4(x, r, s * z + o * .86), '#33353a'));
+  }
+  };
+  return { WHITE, BLACK, GOLD, YEL, DARK, skin, ringAt, topAt, sideAt, face, onTop, onSide, disc, rod, plate, blade, slab, off, wheels4 };
+};
+KIND.push((() => {
+  const b = new Batch(), RED = '#fff', { WHITE, BLACK, YEL, DARK, skin, topAt, sideAt, face, onTop, onSide, disc, rod, plate, blade, slab, off, wheels4 } = f1Kit(b); // pure white takes the car's own paint
+  const oval = (x, rx, rz, col, up) => { const n = 20, P = i => { const a = i / n * PI * 2, X = x + Math.cos(a) * rx, Z = Math.sin(a) * rz; return [X, topAt(tub, hull, X, Z) + up, Z]; }; for (let i = 0; i < n / 2; i++) { const a = P(i + n / 4), c = P(i + 1 + n / 4), d = P(n + n / 4 - i - 1), e = P(n + n / 4 - i); face([a, e, d, c].map(q => q), col); } }; // a badge laid over the nose
   // the tub: a low nose running back to the cockpit, dropping away inside it
   const tub = [[2.125, .015, .262, .27, .275], [2.09, .065, .215, .275, .305], [2.02, .1, .19, .285, .33], [1.8, .15, .16, .34, .4], [1.3, .2, .14, .43, .5], [.85, .25, .11, .52, .595], [.5, .28, .09, .57, .635], [.34, .29, .08, .57, .6], [.22, .3, .08, .56, .3], [-.1, .3, .08, .56, .28], [-.5, .3, .08, .56, .3]]; skin(b, tub, hull, RED);
   b.box(-.08, .43, 0, .8, .012, .4, DARK).box(.25, .43, 0, .02, .16, .36, DARK).box(-.33, .43, 0, .1, .16, .34, '#22242a'); // seat
@@ -808,14 +850,7 @@ KIND.push((() => {
   for (const s of [-1, 1]) b.box(-1.2, .5, s * .52, .5, .012, .22, BLACK); plate([[-.95, .5], [-1.45, .5], [-1.45, .62], [-1.2, .6]], .63, .012, BLACK); // the little wings ahead of the back wheels
   // suspension
   for (const y of [.42, .2]) { rod([1.38, y + .02, .16], [1.22, y - .02, .7]); rod([.86, y + .04, .22], [1.18, y - .02, .7]); rod([-1.4, y, .14], [-1.64, y - .01, .62]); rod([-1.9, y, .1], [-1.68, y - .01, .62]); } rod([.98, .5, .22], [1.2, .2, .7], .026); rod([-1.45, .5, .14], [-1.66, .2, .62], .026);
-  // wheels: fat slicks on gold rims
-  const smear = '#' + C(GOLD).clone().lerp(C(DARK).clone(), .5).getHexString();
-  for (const [x, [z, h, r], turns] of [[F1CAR.ax[0], F1CAR.front, true], [F1CAR.ax[1], F1CAR.back, false]]) for (const s of [-1, 1]) {
-    const part = (f, blur) => { const a = b.p.length; f(); wheelPart(b, a, x, r, blur, turns ? z : 0); }, at = mat4(x, r, s * z), o = s * h, R = r * .63, tube = (pts, c) => b.geo(new T.LatheGeometry(pts.map(([p, q]) => new T.Vector2(p, q)), 28).rotateX(PI / 2), at, c);
-    part(() => tube([[R, -h + .02], [r * .9, -h], [r * .975, -h + .025], [r, -h + .07], [r, h - .07], [r * .975, h - .025], [r * .9, h], [R, h - .02]], '#1a1b1e')); part(() => b.geo(new T.CylinderGeometry(R, R, h * 2 - .1, 20).rotateX(PI / 2), at, DARK));
-    part(() => { for (const f of [0, PI]) for (let i = 0; i < 5; i++) { const a = f + i * .17, q = [r * .73, r * .84], P = (rad, t) => [x + Math.cos(t) * rad, r + Math.sin(t) * rad, s * (z + h) + s * .003], Q = [P(q[0], a), P(q[1], a), P(q[1], a + .11), P(q[0], a + .11)]; face(s > 0 ? Q : Q.reverse(), '#d9b21f'); } }, '#3a3420'); // the tyre maker's yellow lettering
-    part(() => { b.geo(new T.TorusGeometry(R * .96, .014, 6, 28), mat4(x, r, s * z + o * .93), GOLD); b.geo(new T.CylinderGeometry(R * .97, R * .8, .05, 24, 1, true).rotateX(PI / 2 * s), mat4(x, r, s * z + o * .8), GOLD); for (let i = 0; i < 10; i++) b.geo(new T.BoxGeometry(R * .8, .018, .02).translate(R * .52, 0, 0).rotateZ(i * PI / 5 + (i % 2 ? .12 : -.12)), mat4(x, r, s * z + o * .84), GOLD); }, smear); part(() => b.geo(new T.CylinderGeometry(.045, .045, .05, 8).rotateX(PI / 2), mat4(x, r, s * z + o * .86), '#33353a'));
-  }
+  wheels4();
   // markings
   const one = (x, k, put) => { put(x - .5 * k, x + .3 * k, -.13 * k, .13 * k); put(x + .3 * k, x + .5 * k, -.3 * k, .3 * k); put(x - .5 * k, x - .3 * k, .13 * k, .34 * k); }; one(1.34, .24, (x0, x1, z0, z1) => onTop(tub, hull, x0, x1, z0, z1, WHITE));
   oval(.99, .1, .15, WHITE, .008); oval(.99, .088, .135, YEL, .011); oval(.99, .04, .07, '#d8321e', .014); onTop(tub, hull, .56, .66, -.17, .17, WHITE); for (let i = -3; i <= 3; i++) onTop(tub, hull, .575, .645, i * .045 - .011, i * .045 + .011, BLACK, .013); onTop(tub, hull, 1.66, 1.71, -.075, .075, '#24449a'); for (const [i, c] of ['#1e8a46', WHITE, '#d8321e'].entries()) onTop(tub, hull, 1.78, 1.82, -.05 + i * .033, -.017 + i * .033, c);
@@ -825,13 +860,259 @@ KIND.push((() => {
   for (const s of [-1, 1]) { const Z = s * .513, d = s; for (const [x0, x1, y0, y1] of [[-1.915, -1.885, .48, .68], [-1.95, -1.85, .455, .485], [-1.9 + (d > 0 ? -.065 : 0), -1.9 + (d > 0 ? 0 : .065), .63, .68]]) { const P = [[x0, y0, Z], [x1, y0, Z], [x1, y1, Z], [x0, y1, Z]]; face(s > 0 ? P : P.reverse(), WHITE); } b.box(-1.93, .8, s * .512, .34, .08, .006, WHITE).box(-1.93, .82, s * .516, .2, .04, .004, '#d8321e'); }
   return { len: F1CAR.len, w: F1CAR.w, h: F1CAR.h, g: b.build() };
 })());
+// ---------- the second Formula 1 car: modelled on photographs of the 1996 Williams FW18 (no real sponsors' marks) ----------
+KIND.push((() => {
+  const b = new Batch(), BLUE = '#fff', NAVY = '#1733a6', RED = '#d8201e', { WHITE, BLACK, YEL, DARK, skin, ringAt, topAt, sideAt, face, onTop, onSide, disc, rod, plate, blade, slab, off, wheels4 } = f1Kit(b), GOLD = '#b8944a';
+  const shiny = f => { const a = b.c.length; f(); for (let i = a; i < b.c.length; i += 3) if (Math.min(b.c[i], b.c[i + 1], b.c[i + 2]) < .999) for (let k = 0; k < 3; k++) b.c[i + k] += 2; }; // polished, in its own colour rather than the car's (see gloss)
+  // a painted pattern: cuts the surface exactly along curved lines. f gives the distance inside the white; each band is painted down to its own depth
+  const livery = (f, bands, base) => ({ geo: g => {
+    g = g.index ? g.toNonIndexed() : g; const P = g.attributes.position.array, N = g.attributes.normal.array, todo = []; for (let i = 0; i < P.length; i += 9) todo.push([0, 3, 6].map(k => [P[i + k], P[i + k + 1], P[i + k + 2], N[i + k], N[i + k + 1], N[i + k + 2]]));
+    const mid = (p, q, t) => p.map((v, i) => lerp(v, q[i], t)), put = (poly, col) => { const k = C(col); for (let i = 1; i < poly.length - 1; i++) for (const v of [poly[0], poly[i], poly[i + 1]]) { const l = Math.hypot(v[3], v[4], v[5]) || 1; b.p.push(v[0], v[1], v[2]); b.n.push(v[3] / l, v[4] / l, v[5] / l); b.c.push(k.r, k.g, k.b); b.u.push(0, 0); } };
+    while (todo.length) { const t = todo.pop(), L = [0, 1, 2].map(i => { const p = t[i], q = t[(i + 1) % 3]; return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); }), m = L.indexOf(Math.max(...L)); if (L[m] > .07) { const p = t[m], q = t[(m + 1) % 3], r = t[(m + 2) % 3], h = mid(p, q, .5); todo.push([p, h, r], [h, q, r]); continue; }
+      let poly = t.map(v => [...v, f(v[0], v[1], Math.abs(v[2]))]); for (const [d, col, own] of bands) { const yes = [], no = [], v = p => own ? own(p[0], p[1], Math.abs(p[2])) : p[6]; poly.forEach((p, i) => { const q = poly[(i + 1) % poly.length], u = v(p) - d, w = v(q) - d; (u > 0 ? yes : no).push(p); if (u > 0 !== w > 0) { const e = mid(p, q, u / (u - w)); yes.push(e); no.push(e); } }); if (yes.length > 2) put(yes, col); poly = no; if (poly.length < 3) break; }
+      if (poly.length > 2) put(poly, base); }
+  } });
+  const STRIPE = [[.066, WHITE], [.054, RED], [.043, WHITE], [.008, GOLD], [0, WHITE]], round = (p, q, r) => p < r && q < r ? r - Math.hypot(r - p, r - q) : Math.min(p, q);
+  // letters made of strokes, so there is something to read on it
+  const V = x => [[x, 0], [x + .24, 0], [x + .24, 1], [x, 1]], H = (y, a = 0, c = 1, h = .19) => [[a, y], [c, y], [c, y + h], [a, y + h]], ABC = { B: [V(0), H(0, .2, .9), H(.405, .2, .9), H(.81, .2, .9), [[.76, .1], [1, .1], [1, .45], [.76, .45]], [[.76, .55], [1, .55], [1, .9], [.76, .9]]], R: [V(0), H(.405, .2, .9), H(.81, .2, .9), [[.76, .45], [1, .5], [1, .9], [.76, .9]], [[.72, 0], [1, 0], [.72, .42], [.44, .42]]], I: [V(0)], N: [V(0), V(.76), [[.72, 0], [1, 0], [.28, 1], [0, 1]]], D: [V(0), H(0, .2, .86), H(.81, .2, .86), [[.76, .12], [1, .2], [1, .8], [.76, .88]]], L: [V(0), H(0, .2, 1)], E: [V(0), H(0, .2, 1), H(.405, .2, .85), H(.81, .2, 1)], 5: [H(0, 0, .9), H(.42, 0, .9), H(.81, 0, 1), [[0, .5], [.24, .5], [.24, .85], [0, .85]], [[.76, .1], [1, .1], [1, .52], [.76, .52]]] };
+  const word = (t, w, h, gap, put) => { const wide = c => c === 'I' ? w * .24 + gap : w + gap, W = [...t].reduce((a, c) => a + wide(c), -gap); let at = 0; for (const c of t) { for (const q of ABC[c]) { const n = 3; for (let k = 0; k < n; k++) put([lerp3(q[0], q[1], k / n), lerp3(q[0], q[1], (k + 1) / n), lerp3(q[3], q[2], (k + 1) / n), lerp3(q[3], q[2], k / n)].map(([u, v]) => [at + u * w - W / 2, v * h])); } at += wide(c); } }, lerp3 = (p, q, t) => [lerp(p[0], q[0], t), lerp(p[1], q[1], t)];
+  const sideWord = (t, at, x, y, w, h, gap, col, out = .008, lean = 0) => { for (const s of [-1, 1]) word(t, w, h, gap, P => face(P.map(([u, v]) => { const X = x + s * (u + v * lean), Y = y + v; return [X, Y, s * (at(X, Y) + out)]; }), col)); };
+  // the tub: a high nose, drooping a little at the tip, and a low cockpit edge
+  const tub = [[2.1, .02, .385, .41, .425], [2.06, .07, .35, .425, .452], [1.95, .1, .325, .445, .488], [1.7, .135, .285, .475, .53], [1.3, .18, .225, .505, .582], [.95, .225, .155, .53, .625], [.6, .262, .1, .55, .648], [.36, .28, .08, .565, .64], [.22, .29, .08, .56, .3], [-.1, .3, .08, .56, .28], [-.5, .3, .08, .56, .3]];
+  const cover = [[-.43, .315, .2, .72, .77], [-.7, .305, .16, .7, .8], [-1.1, .23, .14, .57, .7], [-1.5, .155, .15, .45, .55], [-1.9, .1, .2, .37, .42]], box = [[-.45, .1, .66, .88, 1], [-.62, .092, .66, .88, .985], [-1, .062, .56, .75, .85], [-1.45, .036, .44, .58, .65], [-1.85, .02, .34, .43, .47]];
+  const pod = [[.24, .2, .1, .545], [.12, .212, .08, .56], [-.35, .215, .06, .56], [-.8, .185, .06, .535], [-1.15, .125, .07, .46], [-1.42, .055, .1, .36]], cz = x => lerp(.4, .635, smooth(-1.42, -.35, x)), podOut = (x, y) => cz(x) + sideAt(pod, slab, x, y);
+  const onPod = (x, y, z) => { const top = lerp(.33, .82, Math.pow(clamp((.2 - x) / 1.12, 0, 1.2), 1.25)) - z, side = (-.8 - .3 * (y - .1) - x) * .3; return Math.max(top, side); }; // spreads out over the top of the sidepods, then down their sides as broad slashes
+  shiny(() => {
+    skin(livery((x, y) => round(y - .425, 1.03 - x, .13), [[0, NAVY, (x, y, z) => Math.min(.335 - x, .255 - z)], ...STRIPE], BLUE), tub, hull, BLUE);
+    skin(livery((x, y) => Math.max(y - (.7 + (x + .5) * .24), (.535 + (x + .5) * .1) - y), [[.012, WHITE], [0, NAVY]], BLUE), cover, hull, BLUE); // a blue flash along the white engine cover
+    skin(livery((x, y) => .925 - y - Math.max(0, -.62 - x) * .28, [[.1, WHITE], [.086, NAVY], [.078, WHITE], [.045, GOLD], [.034, WHITE], [.02, RED]], WHITE), box, hull, WHITE);
+    for (const s of [-1, 1]) skin(off2(s), pod, slab, BLUE);
+    skin(livery(onPod, [[0, NAVY, (x, y, z) => Math.min(x + .42, .25 - z)], ...STRIPE], BLUE), [[.14, .27, .1, .38, .4], [-.1, .43, .08, .5, .525], [-.6, .52, .08, .5, .54], [-1.05, .38, .1, .42, .47], [-1.45, .18, .12, .33, .38]], hull, BLUE); // the bodywork joining them on
+    for (let x = 2.1; x > .1; x -= .05) { const [[z0, y0], [z1, y1]] = [x, x - .05].map(X => ringAt(tub, hull, X)[0]); face([[x, y0, -z0], [x, y0, z0], [x - .05, y1, z1], [x - .05, y1, -z1]], BLUE); } // the underside of the nose, which is high enough to see
+    const rail = [[.42, .012, .5, .575, .6], [.2, .034, .46, .605, .63], [-.05, .045, .42, .64, .665], [-.27, .056, .4, .715, .745], [-.5, .068, .4, .755, .785]]; for (const s of [-1, 1]) skin(off(s, () => .245), rail, hull, BLUE); // low cockpit sides, rising to the headrest
+  });
+  function off2(s) { const L = livery(onPod, STRIPE, BLUE); return { geo: g => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + s * cz(p.getX(i))); L.geo(g); } }; }
+  for (const s of [-1, 1]) skin(off(s, () => .635), [[.23, .155, .14, .5], [.246, .155, .14, .5]], slab, DARK, false); // tall square mouths
+  b.box(-.08, .43, 0, .8, .012, .4, DARK).box(.25, .43, 0, .02, .16, .36, DARK).box(-.33, .43, 0, .1, .16, .34, '#22242a'); // seat
+  skin(b, [[-.449, .062, .72, .9, .955], [-.437, .062, .72, .9, .955]], hull, DARK, false); // the airbox mouth
+  b.box(-.415, .55, 0, .05, .2, .3, NAVY).geo(new T.CylinderGeometry(.075, .075, .02, 18).rotateZ(PI / 2), mat4(-.385, .68, 0), '#1b1c20'); // headrest
+  b.box(-.62, .045, 0, 2.5, .03, 1.24, BLACK).box(.95, .06, 0, .7, .03, .34, BLACK).box(-1.95, .1, 0, .3, .2, .74, BLACK).box(-1.85, .2, 0, .5, .17, .16, '#2b2d32').box(-2.12, .3, 0, .05, .09, .09, '#ff2418'); // floor, diffuser, gearbox and rain light
+  b.box(1.12, .6, 0, .02, .17, .012, BLACK); // aerial
+  // front wing, hung from the nose on two white pillars
+  b.box(1.9, .1, 0, .2, .018, 1.42, BLACK); for (const s of [-1, 1]) { blade(1.72, .165, s * .46, .26, .016, .48, -.42, BLACK); blade(1.83, .125, s * .16, .12, .014, .3, -.2, BLACK); }
+  shiny(() => {
+    b.box(2.08, .092, 0, .2, .026, 1.42, WHITE); for (const s of [-1, 1]) for (const [x, w, c] of [[2.15, .035, NAVY], [2.122, .012, GOLD], [2.105, .008, RED]]) b.box(x, .117, s * .42, w, .003, .44, c);
+    plate([[2.18, .05], [2.18, .16], [1.98, .24], [1.58, .26], [1.56, .05]], .715, .02, WHITE); plate([[2.06, .1], [1.99, .365], [1.84, .345], [1.84, .1]], .064, .016, WHITE);
+    for (const s of [-1, 1]) for (const e of [-1, 1]) { const Z = s * .064 + e * .0095, P = [[2.055, .115, Z], [1.985, .27, Z], [1.93, .115, Z]]; face(e > 0 ? P : P.reverse(), RED); const Q = [[1.66, .11, s * .715 + e * .0115], [2.04, .11, s * .715 + e * .0115], [2.04, .15, s * .715 + e * .0115], [1.66, .15, s * .715 + e * .0115]]; if (s === e) face(e > 0 ? Q : Q.reverse(), RED); }
+    for (const s of [-1, 1]) { const n = 16, at = (a, r) => { const u = Math.cos(a) * .085 * r, w = Math.sin(a) * .14 * r; return [1.72 + u * Math.cos(.42), .176 - u * Math.sin(.42) + .009, s * .46 + w]; }; for (const [r, c, up] of [[1, WHITE, 0], [.88, NAVY, .003]]) face(Array.from({ length: n }, (_, i) => at(i / n * PI * 2, r)).map(([x, y, z]) => [x, y + up, z]).reverse(), c); }
+    // turning vanes: big blue boards from behind the front wheels to the sidepods
+    plate([[1.0, .1], [.98, .33], [.66, .4], [.2, .29], [.16, .07]], .47, .015, BLUE); for (const s of [-1, 1]) { const Z = s * (.47 + .0095); for (const [x0, x1, y0, y1, c, e] of [[.36, .72, .17, .28, WHITE, 0], [.4, .68, .2, .25, RED, .002]]) { const P = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => [x, y, Z + s * e]); face(s > 0 ? P : P.reverse(), c); } }
+    // rear wing: a white flap with the stripes along it, between deep blue plates that reach forward past the wheels
+    plate([[-1.2, .53], [-1.2, .7], [-1.74, .72], [-1.76, .95], [-2.18, .95], [-2.18, .32], [-1.8, .32], [-1.72, .53]], .5, .018, BLUE);
+    { let u = -.12; for (const [w, c] of [[.018, WHITE], [.07, NAVY], [.012, WHITE], [.026, GOLD], [.01, WHITE], [.01, RED], [.094, WHITE]]) { const m = u + w / 2, a = -.42; blade(-2.03 - m * Math.cos(a), .885 - m * Math.sin(a), 0, w, .02, .98, a, c); u += w; } }
+    for (const s of [-1, 1]) { b.box(.3, .665, s * .42, .07, .07, .16, BLUE); }
+  });
+  blade(-1.86, .82, 0, .24, .018, .98, -.12, BLACK); blade(-1.95, .43, 0, .2, .02, .98, -.2, BLACK); b.box(-1.93, .3, 0, .16, .52, .02, BLACK);
+  for (const s of [-1, 1]) b.box(.262, .675, s * .42, .006, .05, .14, '#9fb2bd'); rod([.3, .6, .28], [.3, .68, .38], .02, BLACK); // mirrors
+  // suspension: the front arms meet the raised nose
+  for (const y of [.45, .27]) { rod([1.4, y + .02, .15], [1.22, y - .05, .7]); rod([.86, y + .04, .22], [1.18, y - .05, .7]); } for (const y of [.42, .2]) { rod([-1.4, y, .14], [-1.64, y - .01, .62]); rod([-1.9, y, .1], [-1.68, y - .01, .62]); } rod([1, .5, .22], [1.2, .2, .7], .026); rod([-1.45, .5, .14], [-1.66, .2, .62], .026);
+  wheels4(YEL, '#1c1d21', .021); // yellow rims, black spokes
+  // markings: the number, and one of the raceway's own sponsors
+  shiny(() => {
+    const topWord = (t, x, w, h, gap, col) => word(t, w, h, gap, P => face(P.map(([u, v]) => [x - v, topAt(tub, hull, x - v, u) + .009, -u]), col)); topWord('5', 1.52, .125, .17, 0, WHITE);
+    for (let i = 0; i < 4; i++) onTop(tub, hull, 1.8 - i * .035, 1.765 - i * .035, -.085, .085, '#f0dfa0'); for (let i = 0; i < 2; i++) onTop(tub, hull, 1.747 - i * .025, 1.722 - i * .025, -.055, .055, RED, .014); onTop(tub, hull, .74, .71, -.15, .15, NAVY, .02); onTop(tub, hull, .7, .69, -.15, .15, GOLD, .02);
+    sideWord('BRINDLE', podOut, -.27, .22, .088, .14, .02, WHITE); const covS = (x, y) => sideAt(cover, hull, x, y); sideWord('BRINDLE', covS, -.76, .573, .038, .055, .011, WHITE, .012);
+    disc((x, y) => sideAt(box, hull, x, y), -.6, .9, .085, .042, NAVY, .008); disc((x, y) => sideAt(box, hull, x, y), -.6, .9, .05, .014, WHITE, .011);
+    for (const s of [-1, 1]) for (const q of ABC[5]) face(q.map(([u, v]) => [-1.3 + s * (u - .5) * .1, .55 + v * .135, s * .5105]), WHITE); for (const s of [-1, 1]) for (const [x0, x1, y0, y1] of [[-2.13, -1.8, .87, .9], [-2.13, -1.8, .74, .82]]) { const P = [[x0, y0, s * .5105], [x1, y0, s * .5105], [x1, y1, s * .5105], [x0, y1, s * .5105]]; face(s > 0 ? P : P.reverse(), WHITE); }
+  });
+  return { len: F1CAR.len, w: F1CAR.w, h: F1CAR.h, g: b.build() };
+})());
+// ---------- the everyday cars of 1996: a Ford Escort, Ford Fiesta, Vauxhall Vectra and Vauxhall Astra, modelled on photographs, no makers' badges ----------
+const FAMILY = [0, 10, 11, 12], isCar = k => k === 0 || k >= 10 && k < 13, sporty = k => k > 2 && k < 10; // which kinds of vehicle they are; the supercars, hypercars and racing cars
+const family = ({ len, body, belt, roof, ax, r = .3, trim, doors, paint, more }) => {
+  const b = new Batch(), GLASS = '#18232b', BLACK = '#1b1d20', GREY = '#3b3f44', w = Math.max(...body.map(s => s[1])), L = len / 2;
+  const sec = ([, w, yb, ys, yc]) => [[w * .9, yb], [w * .99, lerp(yb, ys, .22)], [w, lerp(yb, ys, .6)], [w * .97, lerp(yb, ys, .9)], [w * .88, ys], [w * .5, lerp(ys, yc, .75)], [0, yc]];
+  // paint: patches of another colour cut exactly into the skin, each a box in x, y and distance from the middle
+  const lay = (tris, col, patches) => { for (const t of tris) { let bits = [t]; for (const [c, lo, hi] of patches) { const next = []; for (const bit of bits) { let p = bit; const v = (o, a) => a === 2 ? Math.abs(o[2]) : o[a], out = []; if ([0, 1, 2].some(a => p.every(o => v(o, a) <= lo[a] + 1e-6) || p.every(o => v(o, a) >= hi[a] - 1e-6))) { next.push(bit); continue; }
+    for (let a = 0; a < 3 && p.length > 2; a++) for (const [lim, d] of [[lo[a], 1], [hi[a], -1]]) { const yes = [], no = []; p.forEach((o, i) => { const e = p[(i + 1) % p.length], u = (v(o, a) - lim) * d, w = (v(e, a) - lim) * d; (u >= 0 ? yes : no).push(o); if (u >= 0 !== w >= 0) { const m = o.map((k, j) => lerp(k, e[j], u / (u - w))); yes.push(m); no.push(m); } }); if (no.length > 2) out.push(no); p = yes; if (p.length < 3) break; }
+    next.push(...out); if (p.length > 2) put(p, c); } bits = next; } for (const p of bits) put(p, col); } };
+  const put = (p, col) => { const k = C(col); for (let i = 1; i < p.length - 1; i++) for (const o of [p[0], p[i], p[i + 1]]) { b.p.push(o[0], o[1], o[2]); b.n.push(o[3], o[4], o[5]); b.c.push(k.r, k.g, k.b); b.u.push(0, 0); } };
+  const soft = (st, f, col, patches = []) => { // a smooth skin through cross-sections, with flat ends
+    const rings = st.map(s => { const h = f(s); return [...h, ...h.slice(0, -1).reverse().map(([z, y]) => [-z, y])].map(([z, y]) => [s[0], y, z]); }), m = rings[0].length, I = []; for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < m - 1; j++) { const a = i * m + j, c = a + m; I.push(a, c, c + 1, a, c + 1, a + 1); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(rings.flat(2), 3)); g.setIndex(I); g.computeVertexNormals(); const G = g.toNonIndexed(), P = G.attributes.position.array, N = G.attributes.normal.array, tris = []; for (let i = 0; i < P.length; i += 9) tris.push([0, 3, 6].map(k => [P[i + k], P[i + k + 1], P[i + k + 2], N[i + k], N[i + k + 1], N[i + k + 2]]));
+    for (const [r, d] of [[rings[0], -1], [rings.at(-1), 1]]) for (let j = 1; j < m - 1; j++) tris.push([r[0], ...(d < 0 ? [r[j], r[j + 1]] : [r[j + 1], r[j]])].map(o => [...o, d, 0, 0])); lay(tris, col, patches);
+  };
+  const poly = (P, out, col, up = 0) => { const V = P.map(p => new V3(...p)), n = new V3().crossVectors(V[1].clone().sub(V[0]), V[2].clone().sub(V[0])).normalize(); if (n.dot(new V3(...out)) < 0) { V.reverse(); n.negate(); } for (const v of V) v.addScaledVector(n, up); const g = new T.BufferGeometry(), q = []; for (let i = 1; i < V.length - 1; i++) q.push(...V[0].toArray(), ...V[i].toArray(), ...V[i + 1].toArray()); g.setAttribute('position', new T.Float32BufferAttribute(q, 3)); g.computeVertexNormals(); b.geo(g, null, col); };
+  const both = f => { f(-1); f(1); }, on = (x, y, z, W, H, D, col, turn = 0) => both(s => b.box(x, y, s * z, W, H, D, col, -s * turn)); // turn: how far a lamp wraps round the corner
+  soft(body, sec, '#fff', [...paint(L).map(([col, x0, x1, y0, y1, z0 = 0, z1 = 9]) => [col, [x0, y0, z0], [x1, y1, z1]]), ...[...new Set(doors.flatMap(([f, e], i) => i ? [e] : [f, e - .02]))].map(x => [BLACK, [x - .006, .3, .5], [x + .006, belt - .03, 9]])]);
+  // the cabin: pillars and roof in the car's colour, with the glass laid on
+  const { r0, f0, r1, f1, wb, wt, top } = roof, X = (t, front) => front ? lerp(f0, f1, t) : lerp(r0, r1, t), Z = y => lerp(wb, wt, (y - belt) / (top - belt)), up = [0, 1, 0], c = .16;
+  both(s => poly([[r0, belt, s * wb], [f0, belt, s * wb], [f1, top, s * wt], [r1, top, s * wt]], [0, 0, s], '#fff')); poly([[f0, belt, -wb], [f0, belt, wb], [f1, top, wt], [f1, top, -wt]], [1, .3, 0], '#fff'); poly([[r0, belt, -wb], [r0, belt, wb], [r1, top, wt], [r1, top, -wt]], [-1, .3, 0], '#fff');
+  { const O = [[r1, wt], [f1, wt], [f1, -wt], [r1, -wt]], N = [[r1 + c, wt - c], [f1 - c, wt - c], [f1 - c, c - wt], [r1 + c, c - wt]], y = top + .03; for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; poly([[O[i][0], top, O[i][1]], [O[j][0], top, O[j][1]], [N[j][0], y, N[j][1]], [N[i][0], y, N[i][1]]], up, '#fff'); } poly(N.map(([x, z]) => [x, y, z]), up, '#fff'); }
+  const screen = (front, t0, t1, m, col = GLASS, out = .012) => poly([[t0, -1], [t0, 1], [t1, 1], [t1, -1]].map(([t, s]) => [X(t, front), lerp(belt, top, t), s * (lerp(wb, wt, t) - m)]), [front ? 1 : -1, .3, 0], col, out);
+  const pane = (P, col = GLASS, out = .012) => both(s => poly(P.map(([x, y]) => [x, y, s * Z(y)]), [0, 0, s], col, out)); // a side window: its corners along the car and up
+  // bumpers, plates, rubbing strips, door lines, handles and mirrors
+  const bump = (x0, x1, y0, y1, grow, col) => { const at = x => { let i = 0; while (i < body.length - 2 && body[i + 1][0] < x) i++; const p = body[i], q = body[i + 1]; return lerp(p[1], q[1], clamp((x - p[0]) / (q[0] - p[0]), 0, 1)); }, n = 3, end = x1 > 0 ? 1 : 0, st = []; for (let i = 0; i <= n; i++) { const x = lerp(x0, x1, i / n); st.push([x + (end ? i / n : -(1 - i / n)) * .035, at(x) + grow, y0, y1]); } soft(st, ([, w, a, e]) => [[w * .94, a], [w, lerp(a, e, .3)], [w, lerp(a, e, .85)], [w * .96, e], [0, e]], col); };
+  bump(L - .4, L - .02, .2, trim.front, .012, trim.bumper || '#fff'); bump(-L + .02, -L + .4, .22, trim.back, .012, trim.bumper || '#fff');
+  b.box(L + .015, trim.plate[0], 0, .02, .11, .5, '#eceae2').box(-L - .015, trim.plate[1], 0, .03, .11, .5, '#eeb81c').box(0, .17, 0, len - .7, .06, w * 1.7, BLACK);
+  if (trim.strip) on((ax[0] + ax[1]) / 2, trim.strip, w - .008, ax[1] - ax[0] - .74, .05, .03, trim.stripCol || GREY);
+  for (const [, e] of doors) on(e + .17, belt - .16, w - .016, .15, .045, .05, trim.handle || BLACK);
+  on(f0 - .2, belt + .02, wb + .075, .09, .1, .15, trim.mirror || BLACK);
+  for (const x of ax) both(s => { const P = []; for (let i = 0; i <= 10; i++) { const a = lerp(-.12, PI + .12, i / 10); P.push([x + Math.cos(a) * (r + .065), r + Math.sin(a) * (r + .065), s * (w + .004)]); } poly(P, [0, 0, s], '#0d0e10'); }); wheels(b, ax, w - .115, r);
+  more({ b, L, w, on, both, poly, pane, screen, GLASS, BLACK, GREY, belt, top, Z, X });
+  return { len, w: w * 2, h: top + .03, g: b.build(), doors: doors.map(([f, e, gf]) => ({ f, b: e, y0: .3, belt, top: top - .03, gf, up: false })) };
+};
+const LENS = '#dfe7ea', AMBER = '#d9781c', TAIL = '#a3161a';
+KIND[0] = family({ len: 4.14, belt: .9, ax: [-1.255, 1.27], // Escort: soft and rounded, a slim oval grille, painted bumpers and a sloping tailgate over a small bustle
+  body: [[-2.07, .7, .3, .74, .77], [-2.0, .79, .22, .87, .9], [-1.7, .835, .2, .9, .94], [-1.2, .845, .19, .9, .92], [.2, .845, .18, .89, .91], [.95, .84, .18, .87, .92], [1.4, .83, .19, .81, .88], [1.8, .79, .2, .69, .76], [1.99, .71, .22, .58, .645], [2.07, .58, .27, .5, .53]],
+  roof: { r0: -1.78, f0: 1.0, r1: -1.02, f1: .2, wb: .765, wt: .6, top: 1.36 }, trim: { front: .5, back: .56, plate: [.3, .63], strip: .5 }, doors: [[.82, -.3, .52], [-.34, -1.22, -.38]],
+  paint: L => [[LENS, L - .3, L + 1, .53, .64, .33], [AMBER, L - .39, L - .32, .57, .64, .5], [TAIL, -L - 1, -L + .3, .61, .77, .37]],
+  more: ({ b, L, pane, screen, BLACK }) => {
+    screen(true, .06, .95, .07); screen(false, .1, .93, .09); pane([[.72, .94], [.17, 1.32], [-.27, 1.32], [-.27, .94]]); pane([[-.35, .94], [-.35, 1.32], [-.88, 1.32], [-1.2, 1.1], [-1.22, .94]]); pane([[-1.29, .94], [-1.27, 1.08], [-1.02, 1.27], [-1.38, .94]]);
+ b.box(L - .055, .575, 0, .05, .055, .56, BLACK).box(L - .05, .635, 0, .05, .012, .62, '#c9ced2').box(L + .012, .43, 0, .03, .04, .9, BLACK); // lamps, the oval grille and the slot below
+ b.box(-L + .02, .76, 0, .03, .03, .56, BLACK);
+  } });
+KIND.push(
+  family({ len: 3.76, belt: .88, ax: [-1.306, 1.14], r: .285, // Fiesta: small and upright, with big square lamps, plain grey bumpers and tall tail lamps
+    body: [[-1.88, .72, .3, .83, .86], [-1.82, .775, .22, .88, .9], [-1.5, .8, .2, .885, .91], [-1, .805, .19, .88, .9], [.3, .805, .18, .87, .89], [.95, .8, .18, .85, .9], [1.3, .79, .19, .8, .86], [1.65, .765, .2, .72, .77], [1.82, .71, .24, .67, .7], [1.88, .66, .28, .6, .62]],
+    roof: { r0: -1.74, f0: .98, r1: -1.32, f1: .24, wb: .73, wt: .58, top: 1.33 }, trim: { bumper: '#3f4348', front: .5, back: .52, plate: [.34, .62] }, doors: [[.8, -.3, .52], [-.34, -1.18, -.38]],
+    paint: L => [[LENS, L - .3, L + 1, .505, .645, .35, .69], ['#e6cfa8', L - .24, L + 1, .505, .645, .69], ['#e9e2d2', -L - 1, -L + .19, .59, .64, .54], [TAIL, -L - 1, -L + .19, .53, .82, .54]],
+    more: ({ b, L, on, pane, screen, BLACK }) => {
+      screen(true, .06, .95, .06); screen(false, .1, .92, .07); pane([[.72, .92], [.2, 1.295], [-.27, 1.295], [-.27, .92]]); pane([[-.35, .92], [-.35, 1.295], [-1.0, 1.295], [-1.17, 1.05], [-1.2, .92]]);
+       b.box(L + .005, .52, 0, .03, .04, .68, BLACK); // lamps, and a thin slot for a grille
+       b.box(-L - .003, .6, 0, .02, .15, .62, '#26292d'); on(.1, .58, .797, 1.62, .02, .02, '#26292d');
+    } }),
+  family({ len: 4.48, belt: .92, ax: [-1.277, 1.36], r: .31, // Vectra: long and sleek, a short boot, painted bumpers, a V in the grille and mirrors that flow out of the bonnet
+    body: [[-2.24, .7, .32, .82, .86], [-2.16, .79, .24, .93, .96], [-1.75, .845, .2, .95, .99], [-1.2, .855, .19, .93, .95], [.2, .855, .18, .91, .93], [.95, .85, .18, .89, .94], [1.45, .84, .19, .82, .89], [1.9, .8, .2, .7, .77], [2.14, .71, .23, .59, .64], [2.24, .56, .28, .51, .54]],
+    roof: { r0: -1.74, f0: 1.12, r1: -.92, f1: .2, wb: .775, wt: .59, top: 1.385 }, trim: { front: .48, back: .55, plate: [.29, .68], strip: .52, handle: '#fff', mirror: '#fff' }, doors: [[.86, -.28, .54], [-.32, -1.2, -.36]],
+    paint: L => [[LENS, L - .34, L + 1, .53, .65, .3], [AMBER, L - .43, L - .36, .56, .65, .5], ['#ece6dc', -L - 1, -L + .3, .71, .765, .42], [TAIL, -L - 1, -L + .36, .6, .835, .42]],
+    more: ({ b, L, both, poly, pane, screen, BLACK, GREY }) => {
+      screen(true, .06, .95, .07); screen(false, .14, .93, .09); pane([[.8, .965], [.18, 1.345], [-.25, 1.345], [-.25, .965]]); pane([[-.33, .965], [-.33, 1.345], [-.8, 1.345], [-.88, .965]]); pane([[-.95, .965], [-.87, 1.33], [-1.08, 1.24], [-1.34, 1.03], [-1.38, .965]]);
+       b.box(L - .04, .53, 0, .06, .07, .46, BLACK).box(L + .012, .415, 0, .03, .035, .8, BLACK); both(s => poly([[L - .005, .6, s * .075], [L - .005, .6, s * .04], [L - .005, .53, 0], [L - .005, .53, s * .02]], [1, 0, 0], '#cfd4d8', .003)); // the V
+      both(s => poly([[1.5, .86, s * .6], [.9, .95, s * .83], [.86, .95, s * .7]], [0, 1, 0], '#fff', .012)); // the sweep from bonnet to mirror
+       b.box(-L + .02, .55, 0, .1, .055, 1.36, GREY).box(-L - .01, .8, 0, .05, .035, .66, '#fff');
+    } }),
+  family({ len: 4.06, belt: .9, ax: [-1.31, 1.205], // Astra: a clean wedge, dark bumpers, a dark band between the tail lamps and a small lip over the rear window
+    body: [[-2.03, .73, .3, .82, .86], [-1.95, .8, .22, .9, .93], [-1.6, .835, .2, .91, .94], [-1.1, .845, .19, .9, .92], [.2, .845, .18, .88, .9], [.95, .84, .18, .85, .9], [1.35, .83, .19, .79, .86], [1.75, .8, .2, .7, .755], [1.95, .74, .24, .63, .67], [2.03, .67, .28, .56, .585]],
+    roof: { r0: -1.86, f0: 1.02, r1: -1.24, f1: .2, wb: .765, wt: .6, top: 1.365 }, trim: { bumper: '#33373c', front: .5, back: .55, plate: [.32, .66], strip: .54 }, doors: [[.84, -.3, .54], [-.34, -1.2, -.38]],
+    paint: L => [[LENS, L - .3, L + 1, .505, .63, .3, .68], ['#e6cfa8', L - .3, L + 1, .505, .63, .68], [TAIL, -L - 1, -L + .27, .6, .785, .47]],
+    more: ({ b, L, both, poly, pane, screen, BLACK }) => {
+      screen(true, .06, .95, .06); screen(false, .1, .9, .08); pane([[.74, .94], [.18, 1.325], [-.27, 1.325], [-.27, .94]]); pane([[-.35, .94], [-.35, 1.325], [-.9, 1.325], [-1.0, .94]]); pane([[-1.07, .94], [-.98, 1.32], [-1.16, 1.3], [-1.56, .94]]);
+       b.box(L - .02, .525, 0, .05, .085, .5, BLACK).box(L + .02, .44, 0, .03, .03, .8, '#17191c'); both(s => poly([[L + .008, .61, s * .07], [L + .008, .61, s * .035], [L + .008, .53, 0], [L + .008, .53, s * .018]], [1, 0, 0], '#cfd4d8', .003));
+       b.box(-L + .005, .63, 0, .05, .14, 1.0, '#26292d').box(-1.27, 1.35, 0, .16, .035, 1.16, '#26292d');
+    } }));
+// ---------- the bus: a double decker modelled on photographs of the Optare Spectra, in plain red with a cream band; no maker's badge ----------
+// It keeps the old bus's length, width and height, so roads, stops, seats and handling are as they were.
+const BUS = (() => {
+  const b = new Batch(), RED = '#b81c24', CREAM = '#efe3c4', BLACK = '#17181b', GASKET = '#0e0f11', GLASS = '#30424e', GREY = '#3c4046', both = f => { f(-1); f(1); };
+  // the skin: a rounded plan (nose, half width, tail) at each height, joined up
+  const plan = [[.27, 4.36, 1.15, -4.4], [.34, 4.46, 1.19, -4.47], [.62, 4.49, 1.2, -4.5], [1.02, 4.48, 1.2, -4.5], [1.28, 4.45, 1.2, -4.5], [2.4, 4.37, 1.2, -4.49], [2.6, 4.38, 1.2, -4.48], [2.96, 4.37, 1.2, -4.45], [3.95, 4.21, 1.18, -4.33], [4.14, 4.15, 1.155, -4.29], [4.28, 4.05, 1.09, -4.2], [4.36, 3.88, .96, -4.05]];
+  const half = ([, f, w, r]) => { const P = [[r, 0], [r, w * .5]], cr = .16, cf = .42, cz = .3; for (let i = 0; i <= 4; i++) { const a = i / 4 * PI / 2; P.push([r + cr - Math.cos(a) * cr, w - cr + Math.sin(a) * cr]); } for (const x of [-2.4, 0, 2.2]) P.push([x, w]); for (let i = 0; i <= 6; i++) { const a = i / 6 * PI / 2; P.push([f - cf + Math.sin(a) * (cf - .05), w - cz + Math.cos(a) * cz]); } P.push([f - .02, w * .42], [f, 0]); return P; };
+  const rings = plan.map(l => { const h = half(l); return [...h, ...h.slice(1, -1).reverse().map(([x, z]) => [x, -z])].map(([x, z]) => [x, l[0], z]); }), m = rings[0].length, I = []; for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < m; j++) { const a = i * m + j, c = i * m + (j + 1) % m; I.push(a, c, c + m, a, c + m, a + m); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(rings.flat(2), 3)); g.setIndex(I); g.computeVertexNormals(); const G = g.toNonIndexed(), P = G.attributes.position.array, N = G.attributes.normal.array, tris = []; for (let i = 0; i < P.length; i += 9) tris.push([0, 3, 6].map(k => [P[i + k], P[i + k + 1], P[i + k + 2], N[i + k], N[i + k + 1], N[i + k + 2]]));
+  // paint: shapes cut exactly into the skin. Each is a colour and the flat planes that bound it; the first in the list wins
+  const patches = [], box = (col, u, u0, u1, y0, y1, c, more) => { const p = [[u, u0], [u.map(k => -k), -u1], [[0, 1, 0], y0], [[0, -1, 0], -y1], ...more]; if (c) for (const [s, e] of [[1, u0], [-1, -u1]]) for (const [t, h] of [[1, y0], [-1, -y1]]) p.push([[u[0] * s, t, u[2] * s], e + h + c]); patches.push([col, p]); };
+  const side = (s, col, x0, x1, y0, y1, c = 0) => box(col, [1, 0, 0], x0, x1, y0, y1, c, [[[0, 0, s], .9]]), end = (d, col, z0, z1, y0, y1, c = 0) => box(col, [0, 0, 1], z0, z1, y0, y1, c, [[[d, 0, 0], 3.98]]), all = (col, y0, y1) => box(col, [1, 0, 0], -9, 9, y0, y1, 0, []);
+  // front: upper windows in two halves, the big windscreen, grille and headlamps
+  end(1, GLASS, .025, 1.165, 3.03, 3.93, .1); end(1, GLASS, -1.165, -.025, 3.03, 3.93, .1); end(1, GASKET, -1.19, 1.19, 2.985, 3.975, .1);
+  end(1, GLASS, -1.16, 1.16, 1.33, 2.35, .12); end(1, GASKET, -1.19, 1.19, 1.285, 2.395, .14); for (const y of [.79, .85, .91]) end(1, GREY, -.56, .56, y - .012, y + .012);
+  both(s => { const at = (col, a, e, y0, y1) => end(1, col, Math.min(s * a, s * e), Math.max(s * a, s * e), y0, y1); at('#dfe6e8', .64, .98, .745, .955); at('#d9781c', 1.0, 1.17, .745, .955); }); end(1, BLACK, -1.185, 1.185, .72, .98); end(1, '#7d1218', -1.19, 1.19, .655, .67);
+  // back: one window upstairs, none below; engine cover, lamps
+  end(-1, GLASS, -.9, .9, 3.1, 3.82, .1); end(-1, GASKET, -.94, .94, 3.06, 3.86, .12);
+  both(s => { const at = (col, y0, y1, a = .93, e = 1.09) => end(-1, col, Math.min(s * a, s * e), Math.max(s * a, s * e), y0, y1); at('#d9781c', 1.37, 1.53); at('#a3161a', 1.19, 1.35); at('#e4e0d8', 1.01, 1.17); at('#a3161a', .83, .99); at(GASKET, .8, 1.56, .91, 1.11); at('#a3161a', 2.66, 2.8, .84, .97); at('#d9781c', 2.8, 2.92, .84, .97); });
+  for (const [a, e, y0, y1] of [[-.74, .74, 1.6, 1.612], [-.74, .74, 2.38, 2.392], [-.746, -.734, 1.6, 2.39], [.734, .746, 1.6, 2.39], [-1.19, 1.19, .56, .572]]) end(-1, '#7d1218', a, e, y0, y1);
+  // sides: upstairs windows with sliding tops, then downstairs
+  both(s => { const U = [-4.12, -2.95, -1.75, -.55, .65, 1.85, 3.72]; for (let i = 0; i < 6; i++) { if (i > 0 && i < 5) side(s, GASKET, U[i] + .04, U[i + 1] - .04, 3.64, 3.665); side(s, GLASS, U[i] + .035, U[i + 1] - .035, 3.05, 3.88, .07); } side(s, BLACK, U[0] - .02, U[6] + .02, 3.0, 3.93, .1); });
+  { const D = [-3.35, -2.1, -.85, .4, 1.65, 3.0]; for (let i = 0; i < 5; i++) { if (i > 0) side(-1, GASKET, D[i] + .04, D[i + 1] - .04, 2.08, 2.105); side(-1, GLASS, D[i] + .035, D[i + 1] - .035, 1.45, 2.3, .07); } } // nearside: windows and folding doors
+  for (const x of [3.14, 3.58]) side(-1, GLASS, x + .04, x + .38, .5, 2.28, .05); side(-1, GASKET, 3.1, 4.02, .36, 2.36); side(-1, BLACK, -3.45, 3.1, 1.4, 2.36);
+  for (const [a, e] of [[-3.36, -2.15], [-2.09, -.88], [-.82, .4]]) { side(1, GASKET, a + .01, e - .01, 2.08, 2.105); side(1, GLASS, a, e, 1.45, 2.3, .07); } side(1, GASKET, 2.72, 3.9, 1.6, 1.625); side(1, GLASS, 2.72, 3.9, 1.3, 2.3, .09); side(1, GASKET, 2.68, 3.94, 1.26, 2.36, .1); // offside: the driver's window, a blank panel over the stairs, the emergency door
+  side(1, GLASS, -3.86, -3.52, 1.35, 2.3, .06); side(1, BLACK, -3.95, 2.7, 1.4, 2.36); for (const x of [-3.94, -3.45]) side(1, '#7d1218', x - .006, x + .006, .5, 1.4);
+  both(s => { for (let i = 0; i < 6; i++) side(s, GASKET, -4.3, -4.02, .95 + i * .08, .99 + i * .08); side(s, '#7d1218', -9, 9, 1.17, 1.182); });
+  all(CREAM, 2.42, 2.59); all(GREY, -9, .4);
+  const put = (p, col) => { const k = C(col); for (let i = 1; i < p.length - 1; i++) for (const o of [p[0], p[i], p[i + 1]]) { b.p.push(o[0], o[1], o[2]); b.n.push(o[3], o[4], o[5]); b.c.push(k.r, k.g, k.b); b.u.push(0, 0); } }, v = (o, [n, d]) => o[0] * n[0] + o[1] * n[1] + o[2] * n[2] - d;
+  for (const t of tris) { let bits = [t]; for (const [c, cut] of patches) { const next = []; for (const bit of bits) { if (cut.some(q => bit.every(o => v(o, q) <= 1e-6))) { next.push(bit); continue; } let p = bit; for (const q of cut) { if (p.every(o => v(o, q) >= -1e-6)) continue; const yes = [], no = []; p.forEach((o, i) => { const e = p[(i + 1) % p.length], a = v(o, q), w = v(e, q); (a >= 0 ? yes : no).push(o); if (a >= 0 !== w >= 0) { const z = o.map((k, j) => lerp(k, e[j], a / (a - w))); yes.push(z); no.push(z); } }); if (no.length > 2) next.push(no); p = yes; if (p.length < 3) break; } if (p.length > 2) put(p, c); } bits = next; } for (const p of bits) put(p, RED); }
+  { const r = rings.at(-1), f = rings[0]; for (let j = 1; j < m - 1; j++) { put([r[0], r[j], r[j + 1]].map(o => [...o, 0, 1, 0]), RED); put([f[0], f[j + 1], f[j]].map(o => [...o, 0, -1, 0]), BLACK); } }
+  // the bits that stick out
+  b.box(0, .1, 0, 8.3, .2, 1.8, BLACK); // underbody
+  b.box(4.39, 2.655, 0, .035, .3, 1.5, GASKET).box(4.49, .47, 0, .03, .12, .54, '#eceae2').box(-4.5, .42, 0, .03, .12, .54, '#eeb81c').box(-4.48, .3, .55, .12, .08, .08, '#55585d'); // blind box, plates, exhaust
+  both(s => { b.box(4.36, 2.3, s * 1.3, .05, .04, .26, BLACK).box(4.38, 1.93, s * 1.42, .09, .36, .2, BLACK).box(4.33, 1.96, s * 1.42, .012, .3, .16, '#9fb0b8'); b.geo(new T.BoxGeometry(.02, .025, .74).rotateX(s * .16), mat4(4.475, 1.37, s * .5), BLACK); });
+  const AX = [-2.6, 2.2], r = .48; for (const x of AX) both(s => { const c = [x, r, s * 1.206], q = []; for (let i = 0; i < 12; i++) { const at = k => { const a = lerp(-.1, PI + .1, k / 12); return [x + Math.cos(a) * (r + .1), r + Math.sin(a) * (r + .1), s * 1.206]; }; const A = at(i), B = at(i + 1); q.push(...c, ...(s > 0 ? A : B), ...(s > 0 ? B : A)); } const h = new T.BufferGeometry(); h.setAttribute('position', new T.Float32BufferAttribute(q, 3)); h.computeVertexNormals(); b.geo(h, null, GASKET); });
+  wheels(b, AX, 1.085, r);
+  // what shines: headlamps and the destination blind at the front, tail lamps at the back
+  const front = new Batch(), back = new Batch(), FONT = { 9: 'EHHFBBE', 6: 'EGGPHHE', R: 'PHHPKIH', O: 'EHHHHHE', M: 'HRVVHHH', S: 'FGGEBBP', L: 'GGGGGGV', E: 'VGGPGGV', Y: 'HHKEEEE' }, bits = { E: 14, H: 17, F: 15, B: 1, G: 16, P: 30, K: 18, I: 18, R: 27, V: 31 };
+  both(s => { front.box(4.455, .77, s * .77, .04, .16, .24, '#fff'); back.box(-4.51, .85, s * 1.0, .04, .12, .13, '#ff2018').box(-4.51, 1.21, s * 1.0, .04, .12, .13, '#ff2018'); });
+  FONT.Y = [17, 17, 10, 4, 4, 4, 4]; FONT.K = null; { const u = .0235; let z = .665; for (const ch of '96 ROMSLEY') { const f = FONT[ch]; if (f) for (let y = 0; y < 7; y++) { const n = typeof f[y] === 'number' ? f[y] : bits[f[y]]; for (let i = 0; i < 5; i++) if (n >> (4 - i) & 1) { let k = i; while (k < 5 && n >> (4 - k) & 1) k++; front.quad(new V3(4.409, 2.885 - y * .0265, z - i * u), new V3(0, 0, -(k - i) * u + .003), new V3(0, .0235, 0), '#f3dc3a'); i = k; } } z -= (f ? 6 : 2.6) * u; } }
+  return { g: b.build(), front: front.build(), back: back.build() };
+})();
+KIND[2].g = BUS.g; const OWNL = { 2: [BUS.front, BUS.back] }; // vehicles with lamps of their own shape: front, back
+// ---------- the vans: a Ford Transit (with the "smiley" nose it had from 1994) and a Vauxhall Combo B, modelled on photographs, no makers' badges ----------
+const VAN2 = 13, isVan = k => k === 1 || k === VAN2;
+const van = ({ len, st, bumpers, ax, r, arch, patches: P0, lamps, door, more }) => {
+  const b = new Batch(), L = len / 2, w = Math.max(...st.map(s => s[1])), both = f => { f(-1); f(1); }, BLACK = '#1b1d20', GASKET = '#0e0f11', patches = [];
+  // the skin: x, half width, underside, top, half width at the top, how rounded the top edge is
+  const ring = ([x, w, yb, yt, wt, r]) => { const h = [[w * .9, yb], [w * .985, lerp(yb, yt, .1)], [w, lerp(yb, yt, .28)], [w, lerp(yb, yt, .5)], [lerp(w, wt + r * .12, .55), lerp(yb, yt - r, .78)], [wt + r * .12, yt - r], [wt - r * .22, yt - r * .28], [wt - r, yt], [wt * .45, yt + .018], [0, yt + .022]]; return [...h, ...h.slice(0, -1).reverse().map(([z, y]) => [-z, y])].map(([z, y]) => [x, y, z]); };
+  const S = []; for (let i = 0; i < st.length - 1; i++) { const n = Math.max(1, Math.round((st[i + 1][0] - st[i][0]) / .45)); for (let k = 0; k < n; k++) S.push(st[i].map((v, e) => lerp(v, st[i + 1][e], k / n))); } S.push(st.at(-1));
+  const rings = S.map(ring), m = rings[0].length, I = []; for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < m - 1; j++) { const a = i * m + j, c = a + m; I.push(a, c, c + 1, a, c + 1, a + 1); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(rings.flat(2), 3)); g.setIndex(I); g.computeVertexNormals(); const G = g.toNonIndexed(), Q = G.attributes.position.array, N = G.attributes.normal.array, tris = []; for (let i = 0; i < Q.length; i += 9) tris.push([0, 3, 6].map(k => [Q[i + k], Q[i + k + 1], Q[i + k + 2], N[i + k], N[i + k + 1], N[i + k + 2]]));
+  for (const [R, d] of [[rings[0], -1], [rings.at(-1), 1]]) for (let j = 1; j < m - 1; j++) tris.push([R[0], ...(d < 0 ? [R[j], R[j + 1]] : [R[j + 1], R[j]])].map(o => [...o, d, 0, 0]));
+  // paint: shapes cut exactly into the skin; the first in the list wins
+  const area = (col, pts, u, v, more) => { let A = 0; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; A += p[0] * q[1] - q[0] * p[1]; }); if (A < 0) pts = [...pts].reverse(); patches.push([col, [...pts.map((p, i) => { const q = pts[(i + 1) % pts.length], a = -(q[1] - p[1]), c = q[0] - p[0], n = [0, 0, 0]; n[u] = a; n[v] = c; return [n, a * p[0] + c * p[1]]; }), ...more]]); };
+  const rect = (a, e, y0, y1, c = 0) => { const [p, q] = a < e ? [a, e] : [e, a]; return c ? [[p + c, y0], [q - c, y0], [q, y0 + c], [q, y1 - c], [q - c, y1], [p + c, y1], [p, y1 - c], [p, y0 + c]] : [[p, y0], [q, y0], [q, y1], [p, y1]]; };
+  const kit = { side: (s, col, pts) => area(col, pts, 0, 1, [[[0, 0, s], .5]]), end: (d, col, pts, x) => area(col, pts, 2, 1, [[[d, 0, 0], x]]), top: (col, pts, y) => area(col, pts, 0, 2, [[[0, 1, 0], y]]), rect, both, L, w, BLACK, GASKET, GLASS: '#22303a' };
+  P0(kit);
+  const put = (p, col) => { const k = C(col); for (let i = 1; i < p.length - 1; i++) for (const o of [p[0], p[i], p[i + 1]]) { b.p.push(o[0], o[1], o[2]); b.n.push(o[3], o[4], o[5]); b.c.push(k.r, k.g, k.b); b.u.push(0, 0); } }, val = (o, [n, d]) => o[0] * n[0] + o[1] * n[1] + o[2] * n[2] - d;
+  for (const t of tris) { let bits = [t]; for (const [c, cut] of patches) { const next = []; for (const bit of bits) { if (cut.some(q => bit.every(o => val(o, q) <= 1e-6))) { next.push(bit); continue; } let p = bit; for (const q of cut) { if (p.every(o => val(o, q) >= -1e-6)) continue; const yes = [], no = []; p.forEach((o, i) => { const e = p[(i + 1) % p.length], a = val(o, q), z = val(e, q); (a >= 0 ? yes : no).push(o); if (a >= 0 !== z >= 0) { const f = o.map((k, j) => lerp(k, e[j], a / (a - z))); yes.push(f); no.push(f); } }); if (no.length > 2) next.push(no); p = yes; if (p.length < 3) break; } if (p.length > 2) put(p, c); } bits = next; } for (const p of bits) put(p, '#fff'); }
+  // bumpers: a strip that wraps round the corners
+  for (const [d, x0, x1, y0, y1, W, cx, cz, bow, col] of bumpers) {
+    const h = [[x0, W]]; for (let i = 0; i <= 5; i++) { const a = i / 5 * PI / 2; h.push([x1 - bow - cx + Math.sin(a) * cx, W - cz + Math.cos(a) * cz]); } h.push([x1 - bow * .25, (W - cz) * .5], [x1, 0]); const o = [...h, ...h.slice(0, -1).reverse().map(([x, z]) => [x, -z])];
+    const quad = (A, B, y, Y, n0, n1, i0, i1) => { const q = [[d * A[0], y, A[1], ...n0], [d * B[0], y, B[1], ...n1], [d * (B[0] - i1), Y, B[1], ...n1], [d * (A[0] - i0), Y, A[1], ...n0]]; put(d > 0 ? q : q.reverse(), col); };
+    const nor = o.map((p, i) => { const a = o[Math.max(0, i - 1)], e = o[Math.min(o.length - 1, i + 1)], x = a[1] - e[1], z = e[0] - a[0], l = Math.hypot(x, z) || 1; return [d * x / l, 0, z / l]; });
+    for (let i = 0; i < o.length - 1; i++) quad(o[i], o[i + 1], y0, y1, nor[i], nor[i + 1], 0, 0); const cap = (y, up) => { const q = o.map(([x, z]) => [d * x, y, z, 0, up, 0]); put(d * up > 0 ? q : q.reverse(), col); }; cap(y1, 1); cap(y0, -1);
+  }
+  b.box(0, .2, 0, len - .5, .2, w * 1.7, BLACK);
+  for (const x of ax) both(s => { const c = [x, r, s * (w + .006), 0, 0, s]; for (const [R, col, out] of [[r + .1, arch, 0], [r + .055, '#0b0c0e', .003]]) for (let i = 0; i < 12; i++) { const at = k => { const a = lerp(-.12, PI + .12, k / 12); return [x + Math.cos(a) * R, r + Math.sin(a) * R, s * (w + .006 + out), 0, 0, s]; }, q = [[c[0], c[1], s * (w + .006 + out), 0, 0, s], at(i), at(i + 1)]; put(s > 0 ? q : q.reverse(), col); } });
+  wheels(b, ax, w - .115, r); more({ ...kit, b });
+  const [front, back] = [0, 1].map(i => { const l = new Batch(); both(s => lamps[i](l, s)); return l.build(); });
+  return { len, w: w * 2, h: Math.max(...st.map(s => s[3])) + .02, g: b.build(), lamps: [front, back], doors: [door] };
+};
+KIND[1] = van({ len: 5, ax: [-1.5, 1.6], r: .335, arch: '#0b0c0e', // Transit: one long wedge from bumper to roof, a small smiling oval grille between tall lamps with amber corners
+  st: [[-2.47, .925, .42, 2.11, .8, .12], [-2.42, .95, .4, 2.16, .84, .14], [-1.2, .96, .38, 2.18, .85, .15], [.7, .96, .38, 2.17, .85, .15], [1.0, .96, .37, 2.08, .84, .13], [1.86, .955, .36, 1.22, .87, .08], [2.2, .94, .36, 1.045, .865, .08], [2.35, .905, .36, .965, .83, .08], [2.43, .83, .37, .9, .76, .06], [2.465, .72, .38, .85, .67, .04]],
+  bumpers: [[1, 2.04, 2.5, .28, .63, .965, .3, .36, .05, '#33373c'], [-1, 1.96, 2.5, .36, .56, .965, .06, .08, .01, '#3a3e43']],
+  patches: ({ side, end, top, rect, both, GLASS, GASKET, BLACK }) => {
+    top(GLASS, [[1.05, -.7], [1.05, .7], [1.8, .8], [1.8, -.8]], 1); top(GASKET, [[1.0, -.75], [1.0, .75], [1.9, .85], [1.9, -.85]], 1); // windscreen
+    end(1, '#33373c', rect(-1, 1, .2, .625), 2.02); // the grille: slats, then its oval, lower in the middle
+    for (const y of [.725, .755, .785]) end(1, '#3a3e43', rect(-.29, .29, y, y + .01), 2.3); end(1, BLACK, [[-.3, .815], [.3, .815], [.355, .795], [.36, .765], [.31, .72], [.18, .69], [-.18, .69], [-.31, .72], [-.36, .765], [-.355, .795]], 2.3);
+    both(s => { const lamp = (col, P, x) => end(1, col, P.map(([z, y]) => [z * s, y]), x); lamp('#b9c6cc', [[.43, .7], [.775, .685], [.775, .895], [.62, .89], [.5, .85], [.43, .79]], 2.1); lamp('#d9781c', [[.79, .685], [.99, .69], [.99, .88], [.79, .895]], 2.23); lamp(GASKET, [[.415, .687], [.99, .672], [.99, .893], [.79, .91], [.61, .905], [.49, .864], [.415, .8]], 2.215); });
+    both(s => { side(s, GLASS, [[1.52, 1.24], [.44, 1.24], [.44, 1.93], [.5, 1.97], [1.02, 1.97]]); side(s, GASKET, [[1.62, 1.2], [.4, 1.2], [.4, 2.0], [1.06, 2.0]]); // cab windows, door lines, side repeaters
+      for (const x of [.34, 1.18]) side(s, BLACK, rect(x - .006, x + .006, .42, x < 1 ? 2.02 : 1.2)); side(s, '#d9781c', rect(1.98, 2.04, .93, .965)); });
+    side(-1, BLACK, rect(-.86, -.848, .42, 2.0)); side(-1, '#55595e', rect(-2.1, -.86, 1.13, 1.155)); // the sliding door and its rail, on the pavement side
+    both(s => { end(-1, GLASS, rect(s * .1, s * .68, 1.3, 1.9, .06), 2.3); end(-1, GASKET, rect(s * .07, s * .71, 1.27, 1.93, .07), 2.3); for (const [c, y0, y1] of [['#a3161a', .8, .93], ['#e4e0d8', .945, 1.02], ['#a3161a', 1.035, 1.09], ['#d9781c', 1.105, 1.22]]) end(-1, c, rect(s * .8, s * .99, y0, y1), 2.36); end(-1, GASKET, rect(s * .785, s * .99, .785, 1.235), 2.35); });
+    end(-1, BLACK, rect(-.006, .006, .56, 2.08), 2.3);
+  },
+  lamps: [(l, s) => l.box(2.44, .72, s * .6, .04, .11, .22, '#fff', -s * .3), (l, s) => l.box(-2.475, .81, s * .87, .03, .11, .1, '#ff2018')], door: { f: 1.18, b: .34, y0: .42, belt: 1.2, top: 2, gf: 1.1, up: false },
+  more: ({ b, both, BLACK }) => { b.box(2.51, .42, 0, .02, .11, .52, '#eceae2').box(-2.485, .66, -.36, .02, .11, .5, '#eeb81c').box(-2.485, 1.05, .1, .03, .14, .04, BLACK); both(s => { b.box(1.5, 1.24, s * 1.06, .1, .24, .15, BLACK).box(1.53, 1.24, s * .97, .06, .05, .14, BLACK).box(.46, 1.05, s * .962, .05, .13, .03, BLACK); }); b.box(-.76, 1.05, -.962, .05, .13, .03, BLACK); } });
+KIND[VAN2] = van({ len: 4.22, ax: [-1.17, 1.32], r: .285, arch: '#4a4e53', // Combo: a small car's rounded nose with a tall box behind
+  st: [[-2.08, .795, .34, 1.7, .66, .15], [-2.02, .83, .32, 1.755, .69, .17], [-1.2, .845, .3, 1.79, .705, .17], [-.42, .845, .28, 1.79, .705, .17], [-.12, .845, .28, 1.7, .675, .15], [.24, .845, .27, 1.5, .62, .1], [.98, .84, .27, 1.0, .74, .09], [1.35, .825, .27, .915, .71, .1], [1.68, .785, .27, .8, .66, .1], [1.88, .715, .28, .7, .58, .08], [2.0, .6, .3, .61, .47, .06], [2.05, .48, .32, .55, .36, .04]],
+  bumpers: [[1, 1.7, 2.11, .22, .53, .825, .3, .44, .07, '#34383d'], [-1, 1.62, 2.11, .3, .5, .85, .12, .14, .02, '#34383d']],
+  patches: ({ side, end, top, rect, both, GLASS, GASKET, BLACK }) => {
+    top(GLASS, [[.29, -.53], [.29, .53], [.9, .67], [.9, -.67]], .9); top(GASKET, [[.25, -.56], [.25, .56], [.98, .71], [.98, -.71]], .9);
+    both(s => { end(1, '#dfe7ea', [[s * .4, .56], [s * .74, .58], [s * .76, .67], [s * .66, .73], [s * .42, .69]], 1.62); }); end(1, '#34383d', rect(-1, 1, .2, .525), 1.7); end(1, BLACK, rect(-.35, .35, .565, .655, .02), 1.8);
+    both(s => { side(s, GLASS, [[.8, 1.03], [-.22, 1.03], [-.22, 1.38], [-.14, 1.43], [.24, 1.43]]); side(s, GASKET, [[.89, 1.0], [-.255, 1.0], [-.255, 1.46], [.25, 1.46]]); // door windows, door lines, rubbing strips
+      side(s, BLACK, rect(-.316, -.304, .32, 1.5)); side(s, BLACK, rect(.844, .856, .32, 1.02)); side(s, '#2a2d31', rect(-.28, .8, .6, .655)); side(s, '#2a2d31', rect(-.74, -.34, .6, .655)); side(s, '#d9781c', rect(.9, .955, .66, .695)); });
+    both(s => { end(-1, GLASS, rect(s * .07, s * .59, 1.04, 1.56, .07), 1.95); end(-1, GASKET, rect(s * .04, s * .62, 1.01, 1.59, .08), 1.95); for (const [c, y0, y1] of [['#a3161a', .64, .76], ['#e4e0d8', .772, .84], ['#d9781c', .852, .93], ['#a3161a', .942, .99]]) end(-1, c, rect(s * .64, s * .9, y0, y1), 1.93); });
+    end(-1, BLACK, rect(-.006, .006, .5, 1.7), 1.95);
+  },
+  lamps: [(l, s) => l.box(1.915, .6, s * .55, .05, .085, .2, '#fff', -s * .62), (l, s) => l.box(-2.085, .65, s * .71, .03, .1, .11, '#ff2018')], door: { f: .85, b: -.31, y0: .32, belt: 1, top: 1.46, gf: .5, up: false },
+  more: ({ b, both, BLACK }) => { b.box(2.12, .33, 0, .02, .11, .5, '#eceae2').box(-2.12, .35, 0, .02, .11, .5, '#eeb81c').box(-2.09, .82, .1, .03, .05, .14, BLACK); both(s => b.box(.74, 1.02, s * .93, .09, .15, .15, BLACK).box(.76, 1.02, s * .84, .05, .04, .12, BLACK).box(-.16, .86, s * .848, .12, .045, .025, BLACK)); } });
+for (let k = 3; k < 8; k++) OWNL[k] = KIND[k].lamps; Object.assign(OWNL, { 1: KIND[1].lamps, [VAN2]: KIND[VAN2].lamps });
 // glossy paint: a painted sky for it to reflect, strongest at glancing angles
 const skyTex = canvasTex(256, 128, (g, w, h) => { const l = g.createLinearGradient(0, 0, 0, h); [[0, '#5d8fce'], [.4, '#cfe2f2'], [.49, '#ffffff'], [.5, '#5f6258'], [1, '#2a2b2c']].forEach(([a, c]) => l.addColorStop(a, c)); g.fillStyle = l; g.fillRect(0, 0, w, h); g.fillStyle = '#4b4f55'; for (let i = 0; i < 26; i++) { const t = 4 + (i * 7) % 11; g.fillRect(i * 10, h / 2 - t, 8, t); } }); skyTex.mapping = T.EquirectangularReflectionMapping;
 const gloss = (o, matte) => { const m = new T.MeshPhongMaterial({ vertexColors: true, specular: 0x777777, shininess: 110, envMap: skyTex, combine: T.MixOperation, reflectivity: .6, ...o }); if (matte) m.userData.matte = true; m.onBeforeCompile = s => { // only the white parts take the paint colour; wheels, glass and plates keep their own
-    if (matte) s.fragmentShader = s.fragmentShader.replace('#include <specularmap_fragment>', '#include <specularmap_fragment>\nspecularStrength *= .1 + .9 * vPaint;'); /* tyres and bare carbon don't shine */ s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vPaint;').replace('#include <color_vertex>', '#include <color_vertex>\nvPaint = step(.999, min(color.r, min(color.g, color.b))); vColor.rgb = mix(color.rgb, vColor.rgb, vPaint);');
+    if (matte) s.fragmentShader = s.fragmentShader.replace('#include <specularmap_fragment>', '#include <specularmap_fragment>\nspecularStrength *= .1 + .9 * vShine;').replace('#include <common>', '#include <common>\nvarying float vShine;'); /* tyres and bare carbon don't shine */ s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vPaint;').replace('#include <color_vertex>', '#include <color_vertex>\nvPaint = step(.999, min(color.r, min(color.g, color.b))); vColor.rgb = mix(color.rgb, vColor.rgb, vPaint);');
+    if (matte) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vShine;').replace('vColor.rgb = mix(color.rgb, vColor.rgb, vPaint);', 'vShine = vPaint; if (color.r > 1.5) { vPaint = 0.; vColor.rgb = color.rgb - 2.; } else vColor.rgb = mix(color.rgb, vColor.rgb, vPaint);'); /* bodywork polished in its own colour has 2 added to it */
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPaint;').replace('#include <color_fragment>', 'diffuseColor.rgb = mix(vColor.rgb, diffuse * vColor.rgb, vPaint);');
-    s.fragmentShader = s.fragmentShader.replace('#include <envmap_fragment>', 'specularStrength *= .12 + .88 * pow(1. - abs(dot(normalize(vViewPosition), normal)), 2.5);\n#include <envmap_fragment>'); }; return m; }, glossM = roll(gloss()), matteM = roll(gloss({}, true));
-const paintOf = (k, o) => roll(k > 2 ? gloss(o, k === F1K) : lam(o)), SHINE = [['#c3121c', '#f2c01a', '#c3121c', '#e9e6df'], ['#f39a12', '#5b1f86', '#b9d40f', '#17181c'], ['#aab3bb', '#0f3a2a', '#1b2d5c'], ['#ff6a13', '#d9dcdf', '#1a3fa0'], ['#e9ecef', '#1aa6b8', '#7a0f1e'], ['#d3121b']], shade = (k, i) => SHINE[k - 3][i % SHINE[k - 3].length];
+    s.fragmentShader = s.fragmentShader.replace('#include <envmap_fragment>', 'specularStrength *= .12 + .88 * pow(1. - abs(dot(normalize(vViewPosition), normal)), 2.5);\n#include <envmap_fragment>'); }; return m; }, glossM = roll(gloss()), matteM = roll(gloss({}, true)), CARP = { reflectivity: .26, shininess: 60, specular: 0x444444 }, carM = roll(gloss(CARP)); // everyday paint: a softer shine
+const paintOf = (k, o) => roll(sporty(k) ? gloss(o, isF1(k)) : !sporty(k) ? gloss({ ...CARP, ...o }) : lam(o)), SHINE = [['#b9bec4', '#f2c01a', '#c3121c', '#e9e6df'], ['#f39a12', '#5b1f86', '#b9d40f', '#17181c'], ['#c3121c', '#aab3bb', '#1b2d5c'], ['#ff6a13', '#d9dcdf', '#1a3fa0'], ['#c3121c', '#f2c01a', '#17181c'], ['#d3121b'], ['#1733a6']], shade = (k, i) => SHINE[k - 3][i % SHINE[k - 3].length];
 parked.forEach((p, i) => { p.k = i % 9 || (RAMPS.show && i >= parked.length - 7) ? 0 : 1; p.b.owner = p; p.len = KIND[p.k].len; if (p.k) p.c = pick(['#f0eee8', '#f0eee8', '#27497c']); });
 { // one of each near where you start, then more dotted about, mostly in the smarter parts of town
   const swap = (p, k, i) => { const K = KIND[k], b = p.b; p.k = k; p.c = shade(k, i); p.len = K.len; b.w = K.len / 2; b.d = K.w / 2; b.y1 = K.h; }, SX = X(766), SZ = Z(427) + 8, free = parked.slice(0, RAMPS.show ? -7 : undefined).filter(p => !p.k), D = p => Math.hypot(p.x - SX, p.z - SZ);
@@ -839,15 +1120,21 @@ parked.forEach((p, i) => { p.k = i % 9 || (RAMPS.show && i >= parked.length - 7)
   for (let i = 0; i < n; i++) { const p = rest[Math.floor((i + .5) * rest.length / n)]; if (p) swap(p, [3, 4, 5, 3, 6, 4, 5, 7, 3][i % 9], i); }
 }
 own(4713, () => { // race-day visitors, and a few fast ones outside the garages. Added last, so every other parked car keeps its number
-  const stand = (x, z, ry, k, c) => OBJ('Parked car', x, z, ry, () => { const K = KIND[k], p = { m: mat4(x, 0, z, ry), c, x, z, ry, k, len: K.len }; p.b = solid(x, z, K.len, k > 2 ? K.w : k ? 1.9 : 1.75, k > 2 ? K.h : k ? 2.2 : 1.45, -1, ry); p.b.owner = p; parked.push(p); }, { car: true });
-  BAYS.forEach((c, r) => { for (let k = 0; k < BAYN; k++) { if (R() > .4 - r * .025) continue; const p = loc(LOT.x, LOT.z, LOT.ry, (k + .5 - BAYN / 2) * 2.6, c + rr(-.15, .15)), v = R(); if (near(p[0], p[1]).some(b => pushOut(b, p[0], p[1], 1.3))) continue; const kind = v < .06 ? 3 + (R() * 3 | 0) : v < .15 ? 1 : 0; stand(p[0], p[1], LOT.ry + (R() < .5 ? PI / 2 : -PI / 2), kind, kind > 2 ? shade(kind, k) : kind ? pick(['#f0eee8', '#27497c', '#1f5a3c']) : pick(CARC)); } });
+  const stand = (x, z, ry, k, c) => OBJ('Parked car', x, z, ry, () => { const K = KIND[k], p = { m: mat4(x, 0, z, ry), c, x, z, ry, k, len: K.len }; p.b = solid(x, z, K.len, sporty(k) ? K.w : k ? 1.9 : 1.75, sporty(k) ? K.h : k ? 2.2 : 1.45, -1, ry); p.b.owner = p; parked.push(p); }, { car: true });
+  BAYS.forEach((c, r) => { for (let k = 0; k < BAYN; k++) { if (R() > .4 - r * .025) continue; const p = loc(LOT.x, LOT.z, LOT.ry, (k + .5 - BAYN / 2) * 2.6, c + rr(-.15, .15)), v = R(); if (near(p[0], p[1]).some(b => pushOut(b, p[0], p[1], 1.3))) continue; const kind = v < .06 ? 3 + (R() * 3 | 0) : v < .15 ? 1 : 0; stand(p[0], p[1], LOT.ry + (R() < .5 ? PI / 2 : -PI / 2), kind, sporty(kind) ? shade(kind, k) : kind ? pick(['#f0eee8', '#27497c', '#1f5a3c']) : pick(CARC)); } });
   [3, 6, 4, 7, 5, 3].forEach((k, i) => { const p = loc(PITS.x, PITS.z, PITS.ry + PI, (i * 2 + 1 - 6.5) * 6.4 + 8, PITS.d / 2 + 2.6); stand(p[0], p[1], PITS.ry + PI / 2, k, shade(k, i)); });
   [-22, -14, 6, 14, 30].forEach((a, i) => { const p = loc(PITS.x, PITS.z, PITS.ry, a, PITS.d / 2 - 4); stand(p[0], p[1], PITS.ry + (i % 2 ? PI : 0), 1, ['#f0eee8', '#c4161f', '#1f5a3c', '#f0eee8', '#27497c'][i]); });
 });
-own(4714, () => { // the one and only: outside the open garage in the middle of the pit lane. Added after every other parked car, so they all keep their numbers
-  const ry = PITS.ry + PI / 2, [x, z] = loc(PITS.x, PITS.z, PITS.ry + PI, 1.5 * 6.4 + 8, PITS.d / 2 + 2.6), K = KIND[F1K]; OBJ('Formula 1 car', x, z, ry, () => { const p = { m: mat4(x, 0, z, ry), c: SHINE[F1K - 3][0], x, z, ry, k: F1K, len: K.len }; p.b = solid(x, z, K.len, K.w, K.h, -1, ry); p.b.owner = p; parked.push(p); }, { car: true });
-});
-KIND.forEach((K, k) => k !== 2 && chunk(K.g, k === F1K ? matteM : k > 2 ? glossM : roll(lam()), parked.filter(p => p.k === k), { far: 380 }));
+[[F1K, 4714, 1.5], [FWK, 4715, -.5]].forEach(([k, seed, bay]) => own(seed, () => { // one of each: outside their garages in the middle of the pit lane. Added after every other parked car, so they all keep their numbers
+  const ry = PITS.ry + PI / 2, [x, z] = loc(PITS.x, PITS.z, PITS.ry + PI, bay * 6.4 + 8, PITS.d / 2 + 2.6), K = KIND[k]; OBJ('Formula 1 car', x, z, ry, () => { const p = { m: mat4(x, 0, z, ry), c: SHINE[k - 3][0], x, z, ry, k, len: K.len }; p.b = solid(x, z, K.len, K.w, K.h, -1, ry); p.b.owner = p; parked.push(p); }, { car: true });
+}));
+// ---------- which everyday car is which: every four in a row are one of each, in a shuffled order, so they are equally common in every street ----------
+const mixed = n => { const l = []; while (l.length < n) { const q = [...FAMILY]; for (let i = 3; i; i--) { const j = R() * (i + 1) | 0; [q[i], q[j]] = [q[j], q[i]]; } l.push(...q); } return l; };
+own(4716, () => { const l = parked.filter(p => p.k === 0), m = mixed(l.length); l.forEach((p, i) => { const K = KIND[p.k = m[i]]; p.len = K.len; p.b.w = K.len / 2; p.b.d = K.w / 2; p.b.y1 = K.h; }); });
+// ---------- and the vans: one of each in every two ----------
+const pairs = n => { const l = []; while (l.length < n) l.push(...(R() < .5 ? [1, VAN2] : [VAN2, 1])); return l; };
+own(4718, () => { const l = parked.filter(p => p.k === 1), m = pairs(l.length); l.forEach((p, i) => { const K = KIND[p.k = m[i]]; p.len = K.len; p.b.w = K.len / 2; p.b.d = K.w / 2; p.b.y1 = K.h; }); });
+KIND.forEach((K, k) => k !== 2 && chunk(K.g, isF1(k) ? matteM : sporty(k) ? glossM : !sporty(k) ? carM : roll(lam()), parked.filter(p => p.k === k), { far: 380 }));
 const cars = [], nodeOf = (e, d) => d ? e.a : e.b, armIn = (e, d) => nodeOf(e, d).arms.find(a => a.e === e && a.dir === 1 - d);
 const lineAt = (e, d) => e.len - e.trim[1 - d] - (e.hold ? e.hold[1 - d] : 0); // where a car waits at the end of a street
 for (const e of G.edges) e.hold = [0, 0];
@@ -862,9 +1149,11 @@ const squeeze = c => { // no luck at random: take the nearest free stretch of st
   let best = null, far = 1e9; for (const e of streets) { if (c.k === 2 && e.c !== 1) continue; for (const d of [0, 1]) for (let s = e.trim[d] + c.len / 2; s <= lineAt(e, d) - c.len / 2; s += 4) { if (cars.some(o => o !== c && o.e === e && o.d === d && Math.abs(o.s - s) < (o.len + c.len) / 2 + 3)) continue; const q = G.lane(e, d, s, 0), r = farOff(q[0], q[1]); if (r < far) { far = r; best = { e, d, s }; } } }
   Object.assign(c, best, { v: 4, turn: null, idle: 0, ...CALM }); choose(c);
 };
-for (let i = 0; i < 96; i++) { const k = i < 7 ? 2 : i < 18 ? 1 : i % 7 === 4 ? [3, 4, 5, 6, 3, 7, 4, 5, 6, 7, 3, 4][(i - 18) / 7 | 0] : 0, c = { k, len: KIND[k].len, max: rr(.85, 1.1), col: k > 2 ? shade(k, i) : k === 2 ? '#ffffff' : k ? pick(['#f0eee8', '#f0eee8', '#8f1f28', '#27497c']) : pick(CARC), x: 0, z: 0, ry: 0 }; let ok = false; for (let t = 0; t < 6 && !ok; t++) ok = drop(c, 0); if (!ok) squeeze(c); { c.i = cars.filter(o => o.k === k).length; cars.push(c); } }
-const carI = KIND.map((K, k) => { const o = inst(K.g, k === F1K ? matteM : k > 2 ? glossM : roll(lam()), cars.filter(c => c.k === k).map(c => ({ m: new T.Matrix4(), c: c.col }))); o.frustumCulled = false; return o; });
-const clM = new T.MeshBasicMaterial({ vertexColors: true }), carL = inst((() => { const b = new Batch(); for (const z of [-.6, .6]) b.box(.02, .58, z, .06, .16, .32, '#fff'); return b.build(); })(), clM, cars.map(() => ({ m: new T.Matrix4() })), false, false), carT = inst((() => { const b = new Batch(); for (const z of [-.62, .62]) b.box(-.02, .7, z, .06, .18, .3, '#ff2018'); return b.build(); })(), clM, cars.map(() => ({ m: new T.Matrix4() })), false, false); carL.frustumCulled = carT.frustumCulled = false;
+for (let i = 0; i < 96; i++) { const k = i < 7 ? 2 : i < 18 ? 1 : i % 7 === 4 ? [3, 4, 5, 6, 3, 7, 4, 5, 6, 7, 3, 4][(i - 18) / 7 | 0] : 0, c = { k, len: KIND[k].len, max: rr(.85, 1.1), col: sporty(k) ? shade(k, i) : k === 2 ? '#ffffff' : k ? pick(['#f0eee8', '#f0eee8', '#8f1f28', '#27497c']) : pick(CARC), x: 0, z: 0, ry: 0 }; let ok = false; for (let t = 0; t < 6 && !ok; t++) ok = drop(c, 0); if (!ok) squeeze(c); { c.i = cars.filter(o => o.k === k).length; cars.push(c); } }
+own(4717, () => { const l = cars.filter(c => c.k === 0), m = mixed(l.length), n = {}; l.forEach((c, i) => { c.k = m[i]; c.len = KIND[c.k].len; }); for (const c of cars) { n[c.k] ??= 0; c.i = n[c.k]++; } });
+own(4719, () => { const l = cars.filter(c => c.k === 1), m = pairs(l.length), n = {}; l.forEach((c, i) => { c.k = m[i]; c.len = KIND[c.k].len; }); for (const c of cars) { n[c.k] ??= 0; c.i = n[c.k]++; } });
+const carI = KIND.map((K, k) => { const o = inst(K.g, isF1(k) ? matteM : sporty(k) ? glossM : !sporty(k) ? carM : roll(lam()), cars.filter(c => c.k === k).map(c => ({ m: new T.Matrix4(), c: c.col }))); o.frustumCulled = false; return o; });
+const clM = new T.MeshBasicMaterial({ vertexColors: true }), carL = inst((() => { const b = new Batch(); for (const z of [-.6, .6]) b.box(.02, .58, z, .06, .16, .32, '#fff'); return b.build(); })(), clM, cars.map(() => ({ m: new T.Matrix4() })), false, false), carT = inst((() => { const b = new Batch(); for (const z of [-.62, .62]) b.box(-.02, .7, z, .06, .18, .3, '#ff2018'); return b.build(); })(), clM, cars.map(() => ({ m: new T.Matrix4() })), false, false); carL.frustumCulled = carT.frustumCulled = false; const ownL = Object.fromEntries(Object.entries(OWNL).map(([k, l]) => [k, l.map(g => { const o = inst(g, clM, cars.filter(c => c.k === +k).map(() => ({ m: new T.Matrix4() })), false, false); o.frustumCulled = false; return o; })]));
 const beamM = addM({ color: 0xfff0c8 }), beam = inst(new T.PlaneGeometry(11, 5).rotateX(-PI / 2).translate(5, .07, 0), beamM, cars.map(() => ({ m: new T.Matrix4() })), false, false); beam.frustumCulled = false;
 const agree = (c, o) => !o.turn || o.turn.from === c.e || (c.bend < 2 && o.turn.bend < 2 && o.turn.face[0] * Math.cos(c.ry) - o.turn.face[1] * Math.sin(c.ry) < -.8); // may these two use a junction together?
 // ---------- how drivers deal with things in the way ----------
@@ -974,8 +1263,8 @@ function moveCars(dt, t) {
   drawCars();
 }
 function drawCars() {
-  cars.forEach((c, i) => { const f = Math.cos(c.ry) * c.len / 2, g = -Math.sin(c.ry) * c.len / 2; M0.makeRotationY(c.ry).setPosition(c.x, 0, c.z); carI[c.k].setMatrixAt(c.i, M0); M0.setPosition(c.x + f, 0, c.z + g); beam.setMatrixAt(i, M0); for (const [o, a] of [[carL, 1], [carT, 0]]) { lampAt(tmp, c.k, c.len, a); M0.makeRotationY(c.ry); const u = tmp.x, y = tmp.y, h = tmp.z || 1; M0.scale(tmp.set(1, h, 1)).setPosition(c.x + Math.cos(c.ry) * u, y, c.z - Math.sin(c.ry) * u); o.setMatrixAt(i, M0); } });
-  for (const o of [...carI, carL, carT, beam]) o.instanceMatrix.needsUpdate = true;
+  cars.forEach((c, i) => { const f = Math.cos(c.ry) * c.len / 2, g = -Math.sin(c.ry) * c.len / 2; M0.makeRotationY(c.ry).setPosition(c.x, 0, c.z); carI[c.k].setMatrixAt(c.i, M0); for (const o of ownL[c.k] || []) o.setMatrixAt(c.i, M0); M0.setPosition(c.x + f, 0, c.z + g); beam.setMatrixAt(i, M0); for (const [o, a] of [[carL, 1], [carT, 0]]) { lampAt(tmp, c.k, c.len, a); M0.makeRotationY(c.ry); const u = tmp.x, y = tmp.y, h = tmp.z || 1; M0.scale(tmp.set(1, h, LAMPS[c.k]?.[4] || 1).multiplyScalar(OWNL[c.k] ? 0 : 1)).setPosition(c.x + Math.cos(c.ry) * u, y, c.z - Math.sin(c.ry) * u); o.setMatrixAt(i, M0); } });
+  for (const o of [...carI, ...Object.values(ownL).flat(), carL, carT, beam]) o.instanceMatrix.needsUpdate = true;
 }
 const s1t = c => c.turn?.end ?? c.e.trim[c.d] + c.len / 2;
 
@@ -1094,7 +1383,7 @@ function light() {
   sun.color.copy(up ? U.sunCol.value : C('#8fa8e8')); sun.intensity = up ? 3.6 * smooth(-.02, .16, e) : .9 * smooth(-.02, -.2, e);
   lightDir.copy(d); if (!up) lightDir.set(-d.x, Math.max(.35, -d.y), -d.z).normalize(); if (up && lightDir.y < .1) { lightDir.y = .1; lightDir.normalize(); }
   hemi.color.copy(U.top.value).lerp(C('#ffffff'), .35 * (1 - n)); hemi.groundColor.copy(U.hor.value).multiplyScalar(.7); hemi.color.lerp(C("#5a6fae"), n * .75); hemi.groundColor.lerp(C("#4a4458"), n * .8); hemi.intensity = lerp(2.5, 2.3, n);
-  glossM.reflectivity = lerp(.6, .07, n); for (const V of [...left, ...loose, ...drv()]) if (V && V.k > 2) V.body.material.reflectivity = glossM.reflectivity;
+  glossM.reflectivity = lerp(.6, .07, n); carM.reflectivity = lerp(CARP.reflectivity, .04, n); for (const V of [...left, ...loose, ...drv()]) if (V && !sporty(V.k)) V.body.material.reflectivity = carM.reflectivity; for (const V of [...left, ...loose, ...drv()]) if (V && sporty(V.k)) V.body.material.reflectivity = glossM.reflectivity;
   signM.emissiveIntensity = n * .8; clockM.emissiveIntensity = n * .9; clM.color.setScalar(lerp(.55, 2, n)); poolM.color.set('#ffa245').multiplyScalar(n * .55); beamM.color.set('#fff0c8').multiplyScalar(n * .4); pools.visible = beam.visible = n > .01;
   const m = Math.floor(hour * 60); if (m !== clockWas) { clockWas = m; drawClock(hour); $('ct').textContent = String(m / 60 % 24 | 0).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); if (document.activeElement !== $('time') || me.lock) $('time').value = hour; }
 }
@@ -1123,7 +1412,7 @@ function hit(nx, nz) { // keep the player out of walls, cars and the river
   for (let pass = 0; pass < 2; pass++) for (const b of near(nx, nz)) { if (me.y >= b.y1 - .45 || me.y + 1.75 <= b.y0) continue; const p = pushOut(b, nx, nz, .38); if (p) [nx, nz] = p; }
   for (const V of [...loose, ...drv()]) if (V !== me.car && Math.abs(V.y - me.y) < 1.5) { const p = pushOut(boxOf(V), nx, nz, .36); if (p) [nx, nz] = p; }
   if (!me.fly) for (const o of mates) if (!o.car && !o.rag && Math.abs(o.y - me.y) < 1.5) { const dx = nx - o.x, dz = nz - o.z, r = Math.hypot(dx, dz); if (r < .5 && r > 1e-4) { nx = o.x + dx / r * .5; nz = o.z + dz / r * .5; } } // players can't stand inside each other
-  if (me.y < 1.2) { for (const c of cars) { if ((nx - c.x) ** 2 + (nz - c.z) ** 2 > 40) continue; const p = pushOut({ x: c.x, z: c.z, w: c.len / 2, d: c.k === 2 ? 1.2 : c.k > 2 ? 1 : .9, c: Math.cos(c.ry), s: Math.sin(c.ry) }, nx, nz, .35); if (p) [nx, nz] = p; } const ok = (x, z) => dry(x + .4, z) && dry(x - .4, z) && dry(x, z + .4) && dry(x, z - .4); if (!ok(nx, nz) && ok(me.x, me.z)) { if (ok(nx, me.z)) nz = me.z; else if (ok(me.x, nz)) nx = me.x; else { nx = me.x; nz = me.z; } } }
+  if (me.y < 1.2) { for (const c of cars) { if ((nx - c.x) ** 2 + (nz - c.z) ** 2 > 40) continue; const p = pushOut({ x: c.x, z: c.z, w: c.len / 2, d: c.k === 2 ? 1.2 : sporty(c.k) ? 1 : .9, c: Math.cos(c.ry), s: Math.sin(c.ry) }, nx, nz, .35); if (p) [nx, nz] = p; } const ok = (x, z) => dry(x + .4, z) && dry(x - .4, z) && dry(x, z + .4) && dry(x, z - .4); if (!ok(nx, nz) && ok(me.x, me.z)) { if (ok(nx, me.z)) nz = me.z; else if (ok(me.x, nz)) nx = me.x; else { nx = me.x; nz = me.z; } } }
   return [nx, nz];
 }
 function walk(dt) {
@@ -1191,10 +1480,11 @@ const person = (v = !me.third) => { me.third = v; me.boom = 0; me.side = 0; if (
 
 // ---------- vehicles as real bodies: weight, spin, suspension and crashes ----------
 const SPEC = [{ n: 'car', w: 1.66, h: 1.45, top: 38, acc: 9, m: 1, cg: .5, eye: [-.1, 1.2, .36] }, { n: 'van', w: 1.86, h: 2.2, top: 31, acc: 6.5, m: 1.7, cg: .7, eye: [.85, 1.8, .42] }, { n: 'bus', w: 2.4, h: 4.4, top: 22, acc: 4, m: 7, cg: 1.15, eye: [4.65, 2.2, .6] },
-  { n: 'Cavallo GT', top: 54, acc: 14, m: 1, grip: 1.3, eye: [.12, 1, .34] }, { n: 'Toro Furioso', top: 57, acc: 14.5, m: 1.1, grip: 1.3, eye: [.12, 1, .34] }, { n: 'Kestrel V12', top: 60, acc: 14, m: 1.1, grip: 1.25, eye: [.12, 1, .34] }, // supercars
-  { n: 'Merlin LM', top: 68, acc: 18, m: .9, grip: 1.45, eye: [.2, 1.02, 0] }, { n: 'Nordvik One', top: 76, acc: 22, m: .95, grip: 1.6, eye: [.15, 1, 0] },
-  { n: 'Cavallo F310', top: 94, acc: 33, m: .75, grip: 2.5, aero: .8, down: 40, turn: 2.4, eye: [-.1, .83, 0] }]; // the Formula 1 car. aero: how much more grip the wings give it at 60 metres a second; down: how hard they press it onto the road by then (gravity is 13) // hypercars, driven from the middle
-SPEC.forEach((S, k) => { if (k > 2) Object.assign(S, { w: KIND[k].w, h: KIND[k].h, cg: k === F1K ? .28 : .4, fast: true }); });
+  { n: 'Cavallo GT', top: 54, acc: 14, m: 1, grip: 1.56, turn: 2.28, eye: [-.02, 1.07, .34] }, { n: 'Toro Furioso', top: 57, acc: 14.5, m: 1.1, grip: 1.56, turn: 2.28, eye: [-.02, .97, .3] }, { n: 'Kestrel V12', top: 60, acc: 14, m: 1.1, grip: 1.5, turn: 2.28, eye: [-.12, 1.08, .35] }, // supercars
+  { n: 'Merlin LM', top: 68, acc: 18, m: .9, grip: 1.74, turn: 2.28, eye: [.15, .99, 0] }, { n: 'Regazzi F355', top: 76, acc: 22, m: .95, grip: 1.92, turn: 2.28, eye: [.1, 1, .33] },
+  { n: 'Regazzi F310', top: 94, acc: 33, m: .75, grip: 2.5, aero: .8, down: 40, turn: 2.4, eye: [-.1, .83, 0] }]; // the Formula 1 car. aero: how much more grip the wings give it at 60 metres a second; down: how hard they press it onto the road by then (gravity is 13) // hypercars, driven from the middle
+SPEC.push({ ...SPEC[F1K], n: 'Grove FW18' }, ...['Dagenham Fiesta', 'Luton Vectra', 'Luton Astra'].map(n => ({ ...SPEC[0], n }))); SPEC[0].n = 'Dagenham Escort'; Object.assign(SPEC[1], { n: 'Dagenham Transit', w: KIND[1].w, h: KIND[1].h }); SPEC.push({ ...SPEC[1], n: 'Luton Combo', w: KIND[VAN2].w, h: KIND[VAN2].h, m: 1.2, cg: .58, eye: [.12, 1.28, .36] }); /* the vans drive alike too, the small one being lighter */ for (const k of FAMILY) Object.assign(SPEC[k], { w: KIND[k].w, h: KIND[k].h, eye: [-.1, 1.16, .36] }); /* the everyday cars all drive alike */ // the second Formula 1 car drives exactly like the first
+SPEC.forEach((S, k) => { if (sporty(k)) Object.assign(S, { w: KIND[k].w, h: KIND[k].h, cg: isF1(k) ? .28 : .4, fast: true }); });
 const GRAV = 13, UP = new V3(0, 1, 0), v1 = new V3(), v2 = new V3(), v3 = new V3(), v4 = new V3(), v5 = new V3(), qt = new T.Quaternion(), qu = new T.Quaternion();
 const boxOf = V => ({ x: V.x, z: V.z, w: V.len / 2, d: SPEC[V.k].w / 2, c: Math.cos(V.ry), s: Math.sin(V.ry) });
 const gapTo = V => { const b = boxOf(V), dx = me.x - V.x, dz = me.z - V.z; return Math.hypot(Math.max(0, Math.abs(dx * b.c - dz * b.s) - b.w), Math.max(0, Math.abs(dx * b.s + dz * b.c) - b.d)); };
@@ -1206,9 +1496,9 @@ const ride = () => { // the nearest vehicle within reach
 const axes = V => { V.F.set(1, 0, 0).applyQuaternion(V.q); V.U.set(0, 1, 0).applyQuaternion(V.q); V.R.set(0, 0, 1).applyQuaternion(V.q); if (Math.abs(V.F.y) < .95) V.ry = Math.atan2(-V.F.z, V.F.x); const c = SPEC[V.k].cg; V.x = V.p.x - V.U.x * c; V.y = V.p.y - V.U.y * c; V.z = V.p.z - V.U.z * c; };
 const makeRide = (k, col, x, z, ry) => {
   const S = SPEC[k], g = new T.Group(), L = KIND[k].len, put = (geo, m, px, shade) => { const o = new T.Mesh(geo, m); o.position.x = px; o.castShadow = o.receiveShadow = !!shade; g.add(o); return o; }, body = put(KIND[k].g, paintOf(k, { color: C(col).clone() }), 0, true);
-  const lights = [put(carL.geometry, clM, L / 2), put(carT.geometry, clM, -L / 2)], glow = put(beam.geometry, beamM, L / 2); let dash = null; lights.forEach((o, i) => { lampAt(tmp, k, L, !i); o.position.set(tmp.x, tmp.y, 0); o.scale.y = tmp.z || 1; }); if (k === F1K) for (const o of [...lights, glow]) o.scale.setScalar(0); // no headlights on a racing car
+  const lights = [put(carL.geometry, clM, L / 2), put(carT.geometry, clM, -L / 2)], glow = put(beam.geometry, beamM, L / 2); let dash = null; lights.forEach((o, i) => { lampAt(tmp, k, L, !i); o.position.set(tmp.x, tmp.y, 0); o.scale.y = tmp.z || 1; o.scale.z = LAMPS[k]?.[4] || 1; if (OWNL[k]) { o.geometry = OWNL[k][i]; o.position.set(0, 0, 0); o.scale.set(1, 1, 1); } }); if (isF1(k)) for (const o of [...lights, glow]) o.scale.setScalar(0); // no headlights on a racing car
   if (k !== 2) {
-    const b = new Batch(), [ex, ey, ez] = S.eye, f = k === F1K; if (f) b.box(ex + .3, ey - .23, 0, .1, .03, .03, '#17181b'); else b.box(ex + .86, ey - .37, 0, .5, .13, S.w - .22, '#23262b').box(ex - .1, ey - (k === 1 ? .62 : .245), 0, 1.6, .012, S.w - .2, '#2b2e34').box(ex + .62, ey - .27, ez, .06, .1, .34, '#15171a').box(ex + .585, ey - .25, ez - .07, .01, .06, .09, '#d8d4c4').box(ex + .585, ey - .25, ez + .07, .01, .06, .09, '#d8d4c4'); dash = put(b.build(), propMat, 0);
+    const b = new Batch(), [ex, ey, ez] = S.eye, f = isF1(k); if (f) b.box(ex + .3, ey - .23, 0, .1, .03, .03, '#17181b'); else b.box(ex + .86, ey - .37, 0, .5, .13, S.w - .22, '#23262b').box(ex - .1, ey - (k === 1 ? .62 : .245), 0, 1.6, .012, S.w - .2, '#2b2e34').box(ex + .62, ey - .27, ez, .06, .1, .34, '#15171a').box(ex + .585, ey - .25, ez - .07, .01, .06, .09, '#d8d4c4').box(ex + .585, ey - .25, ez + .07, .01, .06, .09, '#d8d4c4'); dash = put(b.build(), propMat, 0);
     const w = new Batch(); if (f) { w.box(0, -.05, 0, .2, .1, .025, '#1b1c20').box(0, .005, .014, .09, .035, .004, '#9fc27a'); for (const [x, y, c] of [[-.075, .02, '#d8321e'], [.075, .02, '#2f6fd0'], [-.075, -.03, '#f4c21d'], [.075, -.03, '#2e9a4a'], [0, -.03, '#f1f0ea']]) w.box(x, y, .014, .02, .02, .008, c); } /* the dials are on the wheel, as on the real one */ w.geo(new T.TorusGeometry(f ? .125 : .17, .017, 6, 20), null, '#111316').box(0, -.015, 0, .32, .03, .02, '#111316'); const s = new T.Mesh(w.build(), propMat), h = new T.Group(); h.position.set(ex + (f ? .31 : .5), ey - .21, ez); h.rotation.set(0, -PI / 2, 0); s.rotation.x = -.35; h.add(s); dash.add(h); dash.wheel = s; dash.visible = false;
   }
   scene.add(g); const i = S.m / 12 * 1.15, hh = S.h * .9;
@@ -1268,7 +1558,7 @@ const park = V => { // a vehicle comes to rest and becomes part of the scenery
   if (left.length > 14) { const i = left.findIndex(o => Math.hypot(o.x - me.x, o.z - me.z) > 120); if (i >= 0) { const [o] = left.splice(i, 1); unsolid(o.b); scrap(o); } }
 };
 const letGo = V => { V.still = V.life = 0; loose.push(V); if (loose.length > 12) park(loose.splice(loose.findIndex(o => o !== V), 1)[0]); return V; };
-const wake = b => { const o = b.owner; unsolid(b); if (o.g) { left.splice(left.indexOf(o), 1); o.b = null; return letGo(o); } net.woke(o); o.gone = true; vanish(o); if (o.k !== F1K && Math.random() < .4) alarm(heardAt(o.x, o.z)); const V = makeRide(o.k, o.c, o.x, o.z, o.ry); V.uid = 'k' + parked.indexOf(o) + (o.turn ? '.' + o.turn : ''); V.lights.forEach(l => l.visible = false); V.glow.visible = false; V.wreck = true; return letGo(V); };
+const wake = b => { const o = b.owner; unsolid(b); if (o.g) { left.splice(left.indexOf(o), 1); o.b = null; return letGo(o); } net.woke(o); o.gone = true; vanish(o); if (!isF1(o.k) && Math.random() < .4) alarm(heardAt(o.x, o.z)); const V = makeRide(o.k, o.c, o.x, o.z, o.ry); V.uid = 'k' + parked.indexOf(o) + (o.turn ? '.' + o.turn : ''); V.lights.forEach(l => l.visible = false); V.glow.visible = false; V.wreck = true; return letGo(V); };
 const relocate = c => { // the traffic car starts again in another street, and leaves this spot at once so it can't be hit twice
   let ok = false; for (let i = 0; i < 12 && !ok; i++) ok = drop(c, i < 8 ? 180 : 90);
   if (!ok) { const l = streets.filter(e => (c.k !== 2 || e.c === 1) && e.len - e.trim[0] - e.trim[1] > c.len + 4 && farOff(e.p[e.p.length >> 1][0], e.p[e.p.length >> 1][1]) > 150), e = l[Math.random() * l.length | 0]; Object.assign(c, { e, d: 0, s: e.len / 2, v: 4, turn: null, idle: 0, ...CALM }); choose(c); }
@@ -1347,7 +1637,7 @@ const getIn = ({ V, from, o, i }) => {
   let car; const n = SPEC[V.k].n;
   if (from === 'left') { car = V; unsolid(V.b); V.b = null; left.splice(left.indexOf(V), 1); upright(V); say('Back behind the wheel'); }
   else if (from === 'net') { car = V; netV.delete(V.uid); V.net = null; upright(V); say('Behind the wheel'); }
-  else if (from === 'parked') { V.gone = true; unsolid(V.b); vanish(V); net.took(V); car = makeRide(V.k, V.c, V.x, V.z, V.ry); car.uid = 'k' + parked.indexOf(V) + (V.turn ? '.' + V.turn : ''); if (V.k !== F1K && Math.random() < .35) { alarm(heardAt(V.x, V.z)); say(V.k > 2 ? 'You\'ve nicked a ' + n + ', and the alarm\'s going!' : 'You\'ve set the alarm off!'); } else say('You\'ve nicked a ' + n); }
+  else if (from === 'parked') { V.gone = true; unsolid(V.b); vanish(V); net.took(V); car = makeRide(V.k, V.c, V.x, V.z, V.ry); car.uid = 'k' + parked.indexOf(V) + (V.turn ? '.' + V.turn : ''); if (!isF1(V.k) && Math.random() < .35) { alarm(heardAt(V.x, V.z)); say(sporty(V.k) ? 'You\'ve nicked a ' + n + ', and the alarm\'s going!' : 'You\'ve set the alarm off!'); } else say('You\'ve nicked a ' + n); }
   else { const { e, d, s } = V; car = makeRide(V.k, V.col, V.x, V.z, V.ry); net.jack(V); eject(V, e, d, s, { mine: true, jack: true }); relocate(V); honk(0); say(V.k === 2 ? 'You\'ve nicked a bus!' : '“Oi! That\'s my ' + n + '!”'); }
   car.wreck = car.twin = false; car._vb = null; me.car = car; Object.assign(me, { x: car.x, z: car.z, vx: 0, vy: 0, vz: 0, boom: 0, looked: -9, jump: null }); hero.visible = false; if (!me.third) { me.yaw = car.ry - PI / 2; me.pitch = -.04; } driveUI(); settle(car);
 };
@@ -1361,14 +1651,13 @@ const getOut = force => {
 };
 const driveUI = () => { const on = !!me.car && !me.act; $('hud').classList.toggle('driving', on); $('speed').hidden = !on; $('dot').hidden = on || me.third; $('jump').textContent = on ? 'Brake' : 'Jump'; $('jump').hidden = on && !!me.pas; repairUI(); if (!on) keys.Space = false; };
 // ---------- getting in and out: a door that swings on its hinge, and a body posed through the opening ----------
-const DOOR = (k, back) => { if (k === F1K) return null; // you climb over the side
+const DOOR = (k, back) => { if (isF1(k)) return null; // you climb over the side
   // in car space: hinge (front) and back edge along the car, sill, waistline and roof heights, where the glass starts, and whether it lifts upward
   const S = SPEC[k], ex = S.eye[0];
-  if (k === 0 && back) return { f: -.42, b: -1.36, y0: .36, belt: .95, top: 1.37, gf: -.45, up: false };
-  if (k === 0) return { f: .92, b: -.38, y0: .36, belt: .95, top: 1.37, gf: .3, up: false };
-  if (k === 1) return { f: 1.7, b: .38, y0: .45, belt: 1.18, top: 2, gf: 1.1, up: false };
+  if (isCar(k)) return KIND[k].doors[back ? 1 : 0];
+  if (isVan(k)) return KIND[k].doors[0];
   if (k === 2) return null; // the bus has a folding door at the front, so you just step up
-  return { f: ex + .85, b: ex - .6, y0: .3, belt: S.h * .58, top: S.h - .07, gf: ex + .45, up: k === 4 || k >= 6 };
+  return KIND[k].doors[0];
 };
 const doors = new Set(), ease = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
 const doorOf = (V, s) => {
@@ -1402,7 +1691,7 @@ const enterCar = r => { // walk to the driver's door, open it, get in, shut it
 };
 const leaveCar = () => { // open the door, swing out, stand, step clear and shut it
   const V = me.car; if (!V || me.act) return; if (V.v.length() > 1.5 || V.wheels < 3 || V.U.y < .8) return getOut();
-  const pas = me.pas, i = pas?.i || 0; V.back = i > 1 && V.k === 0; let pick = null; for (const s of V.k === 2 ? [-1, 1] : i ? [seatSide(V, i)] : [1, -1]) { const Q = standAt(V, s, i), [x, , z] = toW(V, Q[0], Q[1]), y = floorAt(x, z, V.y + .5); if (Math.abs(y - V.y) < .3 && clearAt(x, z, y)) { pick = { s, Q, y }; break; } }
+  const pas = me.pas, i = pas?.i || 0; V.back = i > 1 && isCar(V.k); let pick = null; for (const s of V.k === 2 ? [-1, 1] : i ? [seatSide(V, i)] : [1, -1]) { const Q = standAt(V, s, i), [x, , z] = toW(V, Q[0], Q[1]), y = floorAt(x, z, V.y + .5); if (Math.abs(y - V.y) < .3 && clearAt(x, z, y)) { pick = { s, Q, y }; break; } }
   if (!pick) return getOut(); const { s, Q } = pick, hw = SPEC[V.k].w / 2, st = seatOf(V, i); let Q2 = [V.k === 2 ? 3.2 : Q[0] - .55, s * (hw + .95)]; { const [x, , z] = toW(V, Q2[0], Q2[1]); if (!clearAt(x, z, pick.y)) Q2 = Q; }
   me.car = me.pas = null; if (!pas) { settle(V); V.v.set(0, 0, 0); V.w.set(0, 0, 0); V.f = 0; } V.dash && (V.dash.visible = false); /* it only becomes solid once you are out, so the camera is not shut inside it */ driveUI(); engine(0, 0, 0); if (V.k !== 2) doorTo(V, s, 1, 2.6);
   const h = toW(V, st[0], st[2], st[1]); Object.assign(me, { act: { kind: 'out', pas: !!pas, i, V, s, t: 0, Q, Q2, gy: pick.y, d0: me.boom }, x: h[0], z: h[2], y: pick.y, vx: 0, vz: 0, vy: 0, ground: true, face: faceW(V, 1, 0), cy: h[1] + .8 });
@@ -1481,7 +1770,7 @@ const ragCollide = (R, i) => {
   const p = R.p[i], o = R.o[i], r = RAG.rad[i];
   for (const b of near(p.x, p.z)) { if (p.y + r <= b.y0 || p.y - r >= b.y1) continue; const q = pushOut(b, p.x, p.z, r); if (!q) continue; if ((p.y - r > b.y1 - .25 || o.y - r > b.y1 - .05) && pushOut(b, p.x, p.z, 0)) ragTop(p, o, b.y1 + r); else ragSide(p, o, q[0], q[1]); } /* coming down from above means landing on top, never being shoved off the side */
   const hitBy = (bx, by, top, cv) => { if (p.y - r >= top || p.y + r <= by) return; const q = pushOut(bx, p.x, p.z, r); if (!q) return; if (R.ped && p.y < by + .35 && pushOut(bx, p.x, p.z, 0) && Math.hypot(q[0] - p.x, q[1] - p.z) > .3 + r + Math.hypot(cv[0], cv[1]) * .02) { p.y = Math.min(p.y, by - r); o.y = Math.max(o.y, p.y); return; } /* well under the car: its floor holds them down, rather than flinging them out through the side */ if ((p.y > top - .3 || o.y - r > top - .05) && pushOut(bx, p.x, p.z, 0)) { ragTop(p, o, top + r); return; } /* only what is over the roof lands on it; what hangs beside it is pushed off the side */ ragSide(p, o, q[0], q[1]); const vx = (p.x - o.x) / RH, vz = (p.z - o.z) / RH, sp = Math.hypot(cv[0], cv[1]); if (vx * cv[0] + vz * cv[1] < sp * sp * 1.1) { o.x = p.x - cv[0] * 1.1 * RH; o.z = p.z - cv[1] * 1.1 * RH; o.y = Math.min(o.y, p.y - sp * .07 * RH); } }; /* thrown clear, a little faster than whatever hit you */ // a moving vehicle carries you with it
-  const low = R.ped ? .35 : 0; /* a car clears someone lying flat rather than ploughing them along */ for (const c of R.cars) if (Math.abs(c.x - p.x) < 7 && Math.abs(c.z - p.z) < 7) hitBy({ x: c.x, z: c.z, w: c.len / 2, d: c.k === 2 ? 1.2 : c.k > 2 ? 1 : .9, c: Math.cos(c.ry), s: Math.sin(c.ry) }, low, SPEC[c.k].h, [Math.cos(c.ry) * c.v, -Math.sin(c.ry) * c.v]);
+  const low = R.ped ? .35 : 0; /* a car clears someone lying flat rather than ploughing them along */ for (const c of R.cars) if (Math.abs(c.x - p.x) < 7 && Math.abs(c.z - p.z) < 7) hitBy({ x: c.x, z: c.z, w: c.len / 2, d: c.k === 2 ? 1.2 : sporty(c.k) ? 1 : .9, c: Math.cos(c.ry), s: Math.sin(c.ry) }, low, SPEC[c.k].h, [Math.cos(c.ry) * c.v, -Math.sin(c.ry) * c.v]);
   for (const V of R.loose) if (Math.abs(V.x - p.x) < 7 && Math.abs(V.z - p.z) < 7) hitBy(boxOf(V), V.y + low, V.y + SPEC[V.k].h, [V.v.x, V.v.z]);
   const g = floorAt(p.x, p.z, p.y + .2); if (p.y - r < g + .003) { /* resting on it counts as touching, so the grip works every pass */ const vy = p.y - o.y; p.y = g + r; if (vy < 0) { o.y = p.y + vy * .05; if (!R.ped && i < 3 && vy < -5 * RH) me.shake = Math.max(me.shake || 0, Math.min(.22, -vy / RH * .012)); if (vy < -6 * RH && i < 3 && T0 - R.bang > .2) { R.bang = T0; const v = Math.min(1.2, -vy / RH / 18) - .3; R.ped ? thudFar(v, Math.hypot(p.x - cam.position.x, p.z - cam.position.z), heardAt(p.x, p.z)) : thud(v); } } const hx = p.x - o.x, hz = p.z - o.z, hs = Math.hypot(hx, hz), cut = RMU * RG * RH * RH / 3; if (hs <= cut) { o.x = p.x; o.z = p.z; } else { o.x = p.x - hx * (1 - cut / hs); o.z = p.z - hz * (1 - cut / hs); } if (hs < 3 * RH) { o.x = lerp(o.x, p.x, .04); o.z = lerp(o.z, p.z, .04); } } /* sliding friction: a body on tarmac slows steadily, and soon stops once it is going slowly */
   p.x = clamp(p.x, B0.x0 + 1, B0.x1 - 1); p.z = clamp(p.z, B0.z0 + 1, B0.z1 - 1);
@@ -1571,7 +1860,7 @@ function ragdoll(dt) {
   if (R.up !== undefined && fp && R.up > 1.35) hero.visible = false;
 }
 const itsMe = () => me, struckBy = (me = itsMe()) => { // a vehicle moving into you knocks you flying
-  if (me.y > 2) return null; for (const c of cars) { if (c.v < 4 || Math.abs(c.x - me.x) > 8 || Math.abs(c.z - me.z) > 8) continue; if (pushOut({ x: c.x, z: c.z, w: c.len / 2, d: c.k === 2 ? 1.2 : c.k > 2 ? 1 : .9, c: Math.cos(c.ry), s: Math.sin(c.ry) }, me.x, me.z, .42)) return [Math.cos(c.ry) * c.v, -Math.sin(c.ry) * c.v]; }
+  if (me.y > 2) return null; for (const c of cars) { if (c.v < 4 || Math.abs(c.x - me.x) > 8 || Math.abs(c.z - me.z) > 8) continue; if (pushOut({ x: c.x, z: c.z, w: c.len / 2, d: c.k === 2 ? 1.2 : sporty(c.k) ? 1 : .9, c: Math.cos(c.ry), s: Math.sin(c.ry) }, me.x, me.z, .42)) return [Math.cos(c.ry) * c.v, -Math.sin(c.ry) * c.v]; }
   for (const V of [...loose, ...drv()]) { const sp = Math.hypot(V.v.x, V.v.z); if (sp < 4 || Math.abs(V.y - me.y) > 1.5 || Math.abs(V.x - me.x) > 9 || Math.abs(V.z - me.z) > 9) continue; if (pushOut(boxOf(V), me.x, me.z, .42)) return [V.v.x, V.v.z]; } return null;
 };
 const knocked = v => { const s = Math.hypot(v[0], v[1]); ragStart({ v: [v[0], 1.3 + s * .06, v[1]], legs: 1.35, say: s > 12 ? 'Ouch!' : '' }); };
@@ -1647,7 +1936,7 @@ function carCam(V, v, r0, dt, eye) { // the view from a seat, or from behind the
     cam.position.set(V.x + sn * cq * me.boom, y - sp * me.boom, V.z + cs * cq * me.boom); cam.rotation.set(me.pitch, me.yaw, 0);
   }
   if (!calm && me.shake > .005) for (const a of ['x', 'y', 'z']) cam.position[a] += (Math.random() - .5) * me.shake;
-  const fov = (cam.aspect < 1 ? 82 : 70) + (calm ? 0 : Math.min(V.k > 2 ? 24 : 15, v * .45)); if (Math.abs(cam.fov - fov) > .05) { cam.fov = lerp(cam.fov, fov, e(4)); cam.updateProjectionMatrix(); }
+  const fov = (cam.aspect < 1 ? 82 : 70) + (calm ? 0 : Math.min(sporty(V.k) ? 24 : 15, v * .45)); if (Math.abs(cam.fov - fov) > .05) { cam.fov = lerp(cam.fov, fov, e(4)); cam.updateProjectionMatrix(); }
   if (frames % 4 === 0) { $('mph').textContent = Math.round(V.v.length() * 2.237); $('hp').style.width = V.hp + '%'; $('hp').style.background = V.hp > 45 ? '' : '#c9222a'; repairUI(); }
 }
 // people leap out of the way of anything on the loose
@@ -2053,7 +2342,7 @@ const think2 = (m, dt) => { // the stand-in's choices
   const b = m.bot, c = m.ctl; b.t = (b.t || 0) + dt;
   const chauffeur = me.pas?.o === m; if (b.mode === 'follow' && !chauffeur) {
     if (m.pas) return; if (me.car && !me.pas && !m.car && !b.own && me.car.v.length() < 3 && Math.hypot(me.x - m.x, me.z - m.z) < 12 && sitIn(m, me)) return; // ride with you if there's room, or follow in their own car
-    if (me.car && !m.car) { if (Math.hypot(me.x - m.x, me.z - m.z) < 40) hopIn(m, me.car.k === F1K ? 7 : me.car.k > 2 ? me.car.k : 0, null, me.car.ry); else { c.vx = c.vz = 0; return; } }
+    if (me.car && !m.car) { if (Math.hypot(me.x - m.x, me.z - m.z) < 40) hopIn(m, isF1(me.car.k) ? 7 : sporty(me.car.k) ? me.car.k : 0, null, me.car.ry); else { c.vx = c.vz = 0; return; } }
     if (!me.car && m.car) { if (m.car.v.length() < 2) hopOut(m); else { m.ctl.drive = { go: -clamp(m.car.f / 3, -1, 1), steer: 0, hand: true }; return; } }
     if (m.car) return chaseIn(m, me.car, BOT.carGap);
     const sd = b.side ||= 1, fx = Math.cos(me.face ?? me.yaw + PI), fz = -Math.sin(me.face ?? me.yaw + PI); let tx = me.x + fx * 1.7 * sd, tz = me.z + fz * 1.7 * sd; if (near(tx, tz).some(q => q.y1 > me.y + .4 && q.y0 < me.y + 1.6 && pushOut(q, tx, tz, .4)) || !dry(tx, tz)) { b.side = -sd; tx = me.x - fx * 1.7 * sd; tz = me.z - fz * 1.7 * sd; } // walk beside you, not behind
@@ -2086,7 +2375,7 @@ const share = dt => {
 // ---------- playing together over your home network: one game hosts and runs the world, the others join it ----------
 // The host's game runs everything: people, traffic, wrecks, the clock. A few times a second it tells each guest what is going on near them.
 // Each game moves its own player (so walking and driving feel instant) and tells the others where it is. Needs the desktop app (self.rvNet).
-const NETW = { port: 47896, rate: 15, send: 20, far: 230, delay: .12, lost: 6, ver: 'e94fff980ac2', cols: [JK, '#2f6fd0', '#2e9a4a', '#e0a21a', '#8a3fc4', '#e06a1a', '#19a0a8', '#d0408a'] }; // port; snapshots and player updates a second; metres of world each guest is told about; seconds of smoothing; seconds of silence before giving up on someone
+const NETW = { port: 47896, rate: 15, send: 20, far: 230, delay: .12, lost: 6, ver: '4579dea8bcf6', cols: [JK, '#2f6fd0', '#2e9a4a', '#e0a21a', '#8a3fc4', '#e06a1a', '#19a0a8', '#d0408a'] }; // port; snapshots and player updates a second; metres of world each guest is told about; seconds of smoothing; seconds of silence before giving up on someone
 const netV = new Map(); // on a guest: the host's wrecks and left-behind vehicles, by id
 const net = { role: null, guest: false, host: false, name: (() => { try { return localStorage.getItem('rv-name') || ''; } catch (_) { return ''; } })(), col: NETW.cols[0], ws: null, peers: new Map(), nid: 1, sendT: 0, out: [], hostName: '', status: '' };
 const clock = () => performance.now() / 1000, q2 = v => Math.round(v * 100) / 100, q3 = v => Math.round(v * 1000) / 1000;
@@ -2140,7 +2429,7 @@ const hostMsg = async (id, raw) => {
     const used = new Set([net.col, ...mates.map(m => m.col)]), col = NETW.cols.find(c => !used.has(c)) || NETW.cols[id % NETW.cols.length], name = String(o.hello.name || '').slice(0, 20) || 'Player ' + (peersOn().length + 2);
     p.m = join({ id: 'p' + id, name, col, puppet: true, x: me.x + 2, z: me.z, y: me.y }); p.ev = []; p.dn = new Map(); if (o.s) mateFrom(p.m, o.s);
     const edits = self.rvEdits ? await self.rvEdits.all() : null;
-    sendTo(p, { welcome: { you: 'p' + id, col, host: net.name || 'Host', t: q2(T0), h: q3(hour), at: [q2(me.x), q2(me.z), q2(me.y)], gone: parked.map((v, i) => v.gone ? i : -1).filter(i => i >= 0), f1: F1P?.turn || 0, edits } });
+    sendTo(p, { welcome: { you: 'p' + id, col, host: net.name || 'Host', t: q2(T0), h: q3(hour), at: [q2(me.x), q2(me.z), q2(me.y)], gone: parked.map((v, i) => v.gone ? i : -1).filter(i => i >= 0), f1: F1S.map(p => p.turn || 0), edits } });
     say(name + ' has joined your game'); tellAll({ say: name + ' has joined' }, p); netUI(); return;
   }
   if (!p.m) return; const m = p.m; takeDents(o.D, p.dn);
@@ -2181,7 +2470,7 @@ const welcome = w => { // you're in: their world replaces yours
   for (const V of [...loose, ...left]) { if (V.b) unsolid(V.b); scrap(V); } loose.length = left.length = 0; for (const m of [...mates]) leave(m); dentBook.clear(); net.dn = new Map();
   for (const p of peds) Object.assign(p, { rag: null, mood: null, mull: null, low: 0, br: null, foe: false, foeO: false, hurt: null, vs: null, mem: null, mems: null, _f: null, _h: null, _nb: null, _rb: null, _nbAt: 0, _rbAt: 0 }); for (const c of cars) { c._nb = null; c._nbAt = 0; }
   for (const i of w.gone || []) { const V = parked[i]; if (V && !V.gone) { V.gone = true; unsolid(V.b); vanish(V); } }
-  if (!(w.gone || []).includes(parked.indexOf(F1P))) f1Back(w.f1 || 0); if (F1P) F1P.turn = w.f1 || 0; T0 = w.t; hour = w.h; if (w.edits && self.rvEdits) self.rvEdits.show(w.edits); $('bed').hidden = true; if (ed.on) ed.close?.();
+  F1S.forEach((p, n) => { const turn = w.f1?.[n] || 0; if (!(w.gone || []).includes(parked.indexOf(p))) f1Back(p, turn); p.turn = turn; }); T0 = w.t; hour = w.h; if (w.edits && self.rvEdits) self.rvEdits.show(w.edits); $('bed').hidden = true; if (ed.on) ed.close?.();
   if (w.at) { me.x = w.at[0] + 1.8; me.z = w.at[1] + 1.2; me.y = w.at[2]; me.vx = me.vz = me.vy = 0; me.cy = me.y + 1.68; } // you arrive next to the host
   say('You\'ve joined ' + w.host + '\'s game'); netUI();
 };
@@ -2197,7 +2486,7 @@ const snapshot = o => { // what the host says is going on round you
   for (const a of o.V) { if (me.car && !me.pas && me.car.uid === a[0]) continue; const tw = twinOf(a[0]); if (tw) { tw.twin = true; tw.hp = a[13]; netTrack(tw, a.slice(3, 13), '_vb'); continue; } let V = netV.get(a[0]); if (!V) { V = makeRide(a[1], a[2], a[3], a[5], 0); V.col = a[2]; V.uid = V.net = a[0]; V.lights.forEach(l => l.visible = false); V.glow.visible = false; if (V.dash) V.dash.visible = false; netV.set(a[0], V); } V.hp = a[13]; netTrack(V, a.slice(3, 13), '_vb'); }
   const here = new Set(); for (const q of o.pl) { here.add(q.id); let m = mates.find(x => x.id === q.id); if (!m) m = join({ id: q.id, name: q.name, col: q.col, puppet: true, x: q.s.x, z: q.s.z, y: q.s.y }); mateFrom(m, q.s); }
   for (const m of [...mates]) if (!here.has(m.id)) leave(m);
-  for (const e of o.ev || []) { if (e.ram) takeRam(e.ram); if (e.back !== undefined) f1Back(e.back); if (e.say) say(e.say); if (e.gone !== undefined) { const V = parked[e.gone]; if (V && !V.gone) { V.gone = true; unsolid(V.b); vanish(V); } } if (e.edits && self.rvEdits) self.rvEdits.show(e.edits); }
+  for (const e of o.ev || []) { if (e.ram) takeRam(e.ram); if (e.back !== undefined) f1Back(F1S[e.back[0]], e.back[1]); if (e.say) say(e.say); if (e.gone !== undefined) { const V = parked[e.gone]; if (V && !V.gone) { V.gone = true; unsolid(V.b); vanish(V); } } if (e.edits && self.rvEdits) self.rvEdits.show(e.edits); }
 };
 const leaveGame = () => { if (!net.guest && net.role !== 'joining') return; const ws = net.ws; backHome('You\'ve left ' + (net.hostName || 'the') + '\'s game'); try { ws?.close(); } catch (_) { } };
 const backHome = msg => { // back to your own city, where you are
@@ -2405,16 +2694,16 @@ const fromHost = e => { // a guest hears about punches between players
 // me.pas / m.pas = { o: who is driving, i: which seat }, and .car is then the driver's vehicle. The driver's game runs the vehicle; each passenger's game looks after its own seat.
 const SEATS = (() => { // where each passenger's eyes are, in car space, after the driver's own seat (0)
   const own = SPEC.map(S => S.eye), pair = (x, y, z) => [[x, y, -z], [x, y, z]];
-  return own.map((e, k) => k === 0 ? [e, [e[0], e[1], -e[2]], ...pair(-.98, 1.18, .36)] : k === 1 ? [e, [e[0], e[1], -e[2]], ...pair(-.3, 1.75, .42)]
+  return own.map((e, k) => k === VAN2 ? [e, [e[0], e[1], -e[2]]] : isCar(k) ? [e, [e[0], e[1], -e[2]], ...pair(-.95, 1.14, .36)] : k === 1 ? [e, [e[0], e[1], -e[2]], ...pair(-.3, 1.75, .42)]
     : k === 2 ? [e, ...pair(4.3, 3.65, .72), ...pair(3.3, 3.65, .72), ...pair(2.3, 3.65, .72), ...pair(1.3, 3.65, .72)] // the top deck, front seats first
-      : k === F1K ? [e] : k >= 6 ? [e, ...pair(e[0] - .4, e[1], .46)] : [e, [e[0], e[1], -e[2]]]);
+      : isF1(k) ? [e] : k === 6 ? [e, ...pair(e[0] - .4, e[1], .46)] : [e, [e[0], e[1], -e[2]]]);
 })();
 const seatSide = (V, i) => SEATS[V.k][i][2] > 0 ? 1 : -1, myId = () => net.guest ? net.me : 'host', idOf = o => o === me ? myId() : o.id, whoIs = id => id === myId() ? me : mates.find(m => m.id === id);
 const carOf = o => o && !o.pas && (o === me ? !me.act && me.car : mates.includes(o) && o.car) || null; // the vehicle this player is driving
 const taken = V => { const s = new Set([0]); for (const m of mates) { if (m.pas && m.car === V) s.add(m.pas.i); if (m.want && carOf(whoIs(m.want[0])) === V) s.add(m.want[1]); } if (me.pas && me.car === V) s.add(me.pas.i); return s; };
 const freeSeat = V => { const t = taken(V); return SEATS[V.k].findIndex((_, i) => !t.has(i)); };
 const lifts = look => { for (const m of mates) { const V = carOf(m); if (V && V.v.length() < 3 && V.U.y > .8 && freeSeat(V) > 0) look(V, 'seat'); } }; // cars you could get into, for ride()
-const sitDown = (V, o, i) => { me.car = V; me.pas = { o, i, ry: V.ry }; V.back = i > 1 && V.k === 0; Object.assign(me, { vx: 0, vy: 0, vz: 0, boom: 0, looked: -9, jump: null }); hero.visible = false; };
+const sitDown = (V, o, i) => { me.car = V; me.pas = { o, i, ry: V.ry }; V.back = i > 1 && isCar(V.k); Object.assign(me, { vx: 0, vy: 0, vz: 0, boom: 0, looked: -9, jump: null }); hero.visible = false; };
 const unseat = m => { m.pas = null; m.car = null; };
 const turfed = V => { // the driver has got out, left, or gone in the river: so have you
   const { o } = me.pas, there = mates.includes(o), vel = me.pas.vel, sp = vel ? vel.length() : 0; if (me.act) { const d = V.door; me.act = null; if (d) { d.a = d.to = 0; doors.add(d); } }
@@ -2442,21 +2731,21 @@ const sitIn = (m, o) => { const V = carOf(o), i = V ? freeSeat(V) : -1; if (i < 
 // The bodies are solid shapes made to be seen from outside, so from the back seats and the top deck you get a plain interior to look out of instead.
 const cabinOf = V => {
   if (V.cabin) return V.cabin; const b = new Batch(), col = '#' + C(V.col).getHexString(), dark = '#2c2f36', rail = (x0, y0, x1, y1, z, c) => b.geo(new T.BoxGeometry(Math.hypot(x1 - x0, y1 - y0), .06, .05).rotateZ(Math.atan2(y1 - y0, x1 - x0)), mat4((x0 + x1) / 2, (y0 + y1) / 2, z), c), both = f => { f(-1); f(1); };
-  if (V.k === 0) {
+  if (isCar(V.k)) {
     b.box(1.42, .84, 0, 1, .1, 1.6, col).box(-.53, 1.4, 0, 1.75, .04, 1.48, col).box(-1.62, .92, 0, .45, .03, 1.5, '#23262b').box(-.4, .34, 0, 2.6, .03, 1.5, '#1b1d21');
     both(s => { b.box(0, .34, s * .8, 3.7, .6, .04, col).box(-.37, .94, s * .74, .1, .47, .04, col).box(-1.2, .94, s * .74, .1, .47, .04, col).box(-.42, .4, s * .38, .14, .6, .5, dark).box(-.42, 1, s * .38, .09, .13, .24, dark); rail(.95, .94, .32, 1.42, s * .74, col); rail(-1.84, .94, -1.38, 1.42, s * .74, col); });
   } else if (V.k === 1) {
     b.box(2.1, .98, 0, .75, .08, 1.8, col).box(-.68, 2.13, 0, 3.45, .05, 1.84, col).box(-2.4, .45, 0, .06, 1.72, 1.8, col).box(-.3, .45, 0, 4.2, .03, 1.8, '#1b1d21');
     both(s => { b.box(0, .45, s * .91, 4.8, .73, .04, col).box(-1.6, 1.15, s * .91, 1.65, 1, .04, col).box(.33, 1.15, s * .91, .1, 1, .04, col).box(.35, .5, s * .42, .15, .85, .55, dark).box(.35, 1.4, s * .42, .1, .16, .26, dark); rail(1.75, 1.15, 1.05, 2.15, s * .91, col); });
   } else {
-    const red = '#b81c24'; b.box(0, 2.45, 0, 8.9, .05, 2.3, '#3a3d44').box(0, 4.3, 0, 9, .05, 2.35, '#d8d4cc').box(4.48, 2.5, 0, .05, .45, 2.35, red).box(4.48, 3.95, 0, .05, .36, 2.35, red).box(-4.48, 2.5, 0, .05, 1.85, 2.35, red).box(4.4, 3.1, 0, .035, .035, 2.2, '#e9c53a');
-    both(s => { b.box(0, 2.5, s * 1.17, 8.9, .5, .04, red).box(0, 3.9, s * 1.17, 8.9, .42, .04, red); for (const x of [-4.4, -2.6, -.4, 1.8, 4.42]) b.box(x, 3, s * 1.17, .1, .92, .05, red); for (const x of [3.95, 2.95, 1.95, .95, -.05, -1.05]) b.box(x, 2.5, s * .68, .1, .82, .85, '#27497c').box(x, 3.32, s * .68, .11, .04, .85, '#e9c53a'); });
+    const red = '#b81c24'; b.box(4.46, 2.95, 0, .04, 1, .05, '#17181b').box(0, 2.45, 0, 8.9, .05, 2.3, '#3a3d44').box(0, 4.3, 0, 9, .05, 2.35, '#d8d4cc').box(4.48, 2.5, 0, .05, .45, 2.35, red).box(4.48, 3.95, 0, .05, .36, 2.35, red).box(-4.48, 2.5, 0, .05, 1.85, 2.35, red).box(4.4, 3.1, 0, .035, .035, 2.2, '#e9c53a');
+    both(s => { b.box(0, 2.5, s * 1.17, 8.9, .5, .04, red).box(0, 3.9, s * 1.17, 8.9, .42, .04, red); for (const x of [-4.4, -2.95, -1.75, -.55, .65, 1.85, 3.8]) b.box(x, 3, s * 1.17, .08, .92, .05, '#17181b'); b.box(4.44, 3, s * 1.17, .06, .92, .05, '#17181b'); for (const x of [3.95, 2.95, 1.95, .95, -.05, -1.05]) b.box(x, 2.5, s * .68, .1, .82, .85, '#27497c').box(x, 3.32, s * .68, .11, .04, .85, '#e9c53a'); });
   }
-  const m = new T.Mesh(b.build(), propMat); m.visible = false; V.g.add(m); return V.cabin = m;
+  const m = new T.Mesh(b.build(), propMat); if (isCar(V.k)) m.scale.set(V.len / 3.9, KIND[V.k].h / 1.45, KIND[V.k].w / 1.66); m.visible = false; V.g.add(m); return V.cabin = m;
 };
 let cabV = null;
 const cabin = () => { // swap the interior in and out
-  const V = me.pas && me.car && !me.act && !me.third && !ed.on && !shot && (V => V.k === 2 || V.k < 2 && me.pas.i > 1)(me.car) ? me.car : null; if (V === cabV) return;
+  const V = me.pas && me.car && !me.act && !me.third && !ed.on && !shot && (V => V.k === 2 || (V.k === 1 || isCar(V.k)) && me.pas.i > 1)(me.car) ? me.car : null; if (V === cabV) return;
   if (cabV) { cabV.body.visible = true; if (cabV.cabin) cabV.cabin.visible = false; } if (V) { cabinOf(V).visible = true; V.body.visible = false; } cabV = V;
 };
 
@@ -2525,21 +2814,23 @@ const twins = dt => { const now = clock(); for (const V of [...left, ...loose]) 
   if (V.b) { const S = SPEC[V.k], tipped = V.U.y < .5; unsolid(V.b); V.b = solid(V.p.x, V.p.z, V.len, tipped ? Math.max(S.w, S.h) : S.w, tipped ? V.p.y + S.w / 2 : V.y + S.h, V.y - 1.5, V.ry); V.b.owner = V; }
 } };
 
-// ---------- the Formula 1 car: whoever is in it can be seen, and there is only ever one ----------
-const F1P = parked.find(p => p.k === F1K), f1 = { lost: 0, dead: 0, t: 0 };
+// ---------- the Formula 1 cars: whoever is in one can be seen, and there is only ever one of each ----------
+const F1S = parked.filter(p => isF1(p.k)), f1 = F1S.map(() => ({ lost: 0, dead: 0 })); let f1T = 0; // where each one is kept, and how long it has been missing or wrecked
 const pilotUp = V => { // a helmet and shoulders in the driver's own colour
-  if (V.k !== F1K) return; const o = V === me.car && !me.pas ? me : mates.find(m => m.car === V && !m.pas), col = o && (o === me ? worn : o.col); if (o && V.pilotCol !== col) {
+  if (!isF1(V.k)) return; const o = V === me.car && !me.pas ? me : mates.find(m => m.car === V && !m.pas), col = o && (o === me ? worn : o.col); if (o && V.pilotCol !== col) {
     if (V.pilot) { V.g.remove(V.pilot); V.pilot.geometry.dispose(); } const b = new Batch(); b.geo(new T.SphereGeometry(.125, 18, 12).scale(1.12, 1.05, .95), mat4(-.2, .8, 0), col).geo(new T.SphereGeometry(.128, 18, 4, PI * .62, PI * .76, PI * .42, PI * .17).scale(1.12, 1.05, .95), mat4(-.197, .8, 0), '#14161a').box(-.2, .915, 0, .2, .02, .05, '#f1f0ea').geo(new T.SphereGeometry(.2, 12, 8).scale(.7, .6, 1), mat4(-.22, .57, 0), col);
     V.pilot = new T.Mesh(b.build(), propMat); V.pilotCol = col; V.g.add(V.pilot); }
   if (V.pilot) V.pilot.visible = !!o && !(o === me && (!me.third || me.act));
 };
-const f1Back = turn => { // back outside its garage, good as new
-  const p = F1P; if (!p) return; p.turn = turn; if (!p.gone) return; p.gone = false; hash(p.b); p.o.setMatrixAt(p.i, p.m); p.o.instanceMatrix.needsUpdate = true;
+const f1Back = (p, turn) => { // back outside its garage, good as new
+  if (!p) return; p.turn = turn; if (!p.gone) return; p.gone = false; hash(p.b); p.o.setMatrixAt(p.i, p.m); p.o.instanceMatrix.needsUpdate = true;
 };
-const f1Keep = dt => { // run by the host, or by you on your own: if it has been lost in the river, towed away or wrecked and left, it goes back
-  if (!F1P?.gone || (f1.t += dt) < 1) return; const s = f1.t; f1.t = 0; const all = [me, ...mates], on = [me.car, me.act?.V, ...mates.map(m => m.car), ...left, ...loose].find(V => V?.k === F1K);
-  if (on) { f1.lost = 0; const i = left.indexOf(on); f1.dead = i >= 0 && on.hp <= 0 && all.every(o => Math.hypot(o.x - on.x, o.z - on.z) > 40) ? f1.dead + s : 0; if (f1.dead > 10) { left.splice(i, 1); unsolid(on.b); scrap(on); f1.dead = 0; } return; }
-  if ((f1.lost += s) < 5) return; const near5 = o => Math.hypot(o.x - F1P.x, o.z - F1P.z) < 5; if (all.some(near5) || [...left, ...loose].some(near5)) return; f1.lost = 0; f1Back((F1P.turn || 0) + 1); if (net.host) tellAll({ back: F1P.turn }); say('The Formula 1 car is back at the raceway');
+const f1Keep = dt => { // run by the host, or by you on your own: if one has been lost in the river, towed away or wrecked and left, it goes back
+  if ((f1T += dt) < 1) return; const s = f1T, all = [me, ...mates]; f1T = 0; F1S.forEach((p, n) => {
+    const f = f1[n]; if (!p.gone) { f.lost = f.dead = 0; return; } const on = [me.car, me.act?.V, ...mates.map(m => m.car), ...left, ...loose].find(V => V?.k === p.k);
+    if (on) { f.lost = 0; const i = left.indexOf(on); f.dead = i >= 0 && on.hp <= 0 && all.every(o => Math.hypot(o.x - on.x, o.z - on.z) > 40) ? f.dead + s : 0; if (f.dead > 10) { left.splice(i, 1); unsolid(on.b); scrap(on); f.dead = 0; } return; }
+    if ((f.lost += s) < 5) return; const near5 = o => Math.hypot(o.x - p.x, o.z - p.z) < 5; if (all.some(near5) || [...left, ...loose].some(near5)) return; f.lost = 0; f1Back(p, (p.turn || 0) + 1); if (net.host) tellAll({ back: [n, p.turn] }); say('The ' + SPEC[p.k].n + ' is back at the raceway');
+  });
 };
 // ---------- turning the wheels, by how fast each vehicle is really moving ----------
 const ROLL = { true: 16, top: 26, step: .5, blur: .65 }; // radians a second shown exactly; the most ever shown and the most in one frame (any faster and spokes seem to go backwards); how far they smear at speed
@@ -2551,7 +2842,7 @@ const rollWheels = (dt, still) => {
   if (ed.on) return; for (const V of [...drv(), ...loose, ...left]) {
     const own = !V.puppet && !V.net, up = V.U.y > .3 && (!own || V.wheels > 0 || !!V.b); // off the ground they run on and slow down
     V.om = up ? V.b ? 0 : V.v.dot(V.F) / KIND[V.k].g.userData.wheel : (V.om || 0) * Math.exp(-dt * .7); if (Math.abs(V.om) < .15) V.om = 0; rollTo(V, V.om, dt); const B = V.back ||= { spun: 0 }; // the back wheels: locked solid by the handbrake, otherwise with the front ones
-    pilotUp(V); V.body.material.userData.steer.value = V.k === F1K ? (V.st || 0) * F1CAR.steer / (1 + Math.abs(V.f || 0) * .04) : 0; rollTo(B, V.hand ? 0 : V.om, dt); V.body.material.userData.spin.value.set(V.spun, V.smear, B.spun, B.smear);
+    pilotUp(V); V.body.material.userData.steer.value = isF1(V.k) ? (V.st || 0) * F1CAR.steer / (1 + Math.abs(V.f || 0) * .04) : 0; rollTo(B, V.hand ? 0 : V.om, dt); V.body.material.userData.spin.value.set(V.spun, V.smear, B.spun, B.smear);
   }
 };
 
@@ -2618,12 +2909,12 @@ const step = v => { if (!ac) return; const s = ac.createBufferSource(), f = ac.c
 const honk = (d, to = out) => { if (!ac) return; const t = ac.currentTime; for (const q of [392, 494]) { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = q; g.gain.setValueAtTime(.12 / (1 + d * .1), t); g.gain.setValueAtTime(.0001, t + .28); o.connect(g).connect(to || out); o.start(t); o.stop(t + .3); } };
 
 let motor; // engine note and tyre squeal
-const note = (k, v) => { const G1 = k === F1K ? 15 : k > 2 ? 13 : 7.5, rev = .25 + .75 * (v % G1) / G1 * (v > G1 ? .7 : 1) + (v > G1 ? .2 : 0); return [44, 38, 30, 66, 58, 62, 70, 82, 150][k] * (1 + rev * 1.5); }; // how fast an engine turns at this speed, through the gears
+const note = (k, v) => { const G1 = isF1(k) ? 15 : sporty(k) ? 13 : 7.5, rev = .25 + .75 * (v % G1) / G1 * (v > G1 ? .7 : 1) + (v > G1 ? .2 : 0); return [44, 38, 30, 66, 58, 62, 70, 82, 150, 150, 47, 41, 45, 42][k] * (1 + rev * 1.5); }; // how fast an engine turns at this speed, through the gears
 const engine = (v, gas, slip) => {
   if (!ac) return; const t = ac.currentTime;
   if (!motor) { if (!v && !gas) return; const o = ac.createOscillator(), o2 = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(), s = ac.createBufferSource(), sf = ac.createBiquadFilter(), sg = ac.createGain(); o.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; g.gain.value = sg.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g).connect(out); s.buffer = hush; s.loop = true; sf.type = 'bandpass'; sf.frequency.value = 1500; sf.Q.value = 5; s.connect(sf).connect(sg).connect(out); o.start(); o2.start(); s.start(); motor = { o, o2, f, g, sg }; }
   const on = !!me.car, k = me.car?.k || 0, hz = note(k, v);
-  motor.o.frequency.setTargetAtTime(hz, t, .07); motor.o2.frequency.setTargetAtTime(hz / 2, t, .07); motor.f.frequency.setTargetAtTime((k === F1K ? 1100 : k > 2 ? 420 : 240) + gas * (k > 2 ? 900 : 420) + v * 14, t, .08); motor.g.gain.setTargetAtTime(on ? .07 + gas * .06 : 0, t, .08); motor.sg.gain.setTargetAtTime(on && slip > 2.2 ? Math.min(2.2, slip * .3) : 0, t, .05);
+  motor.o.frequency.setTargetAtTime(hz, t, .07); motor.o2.frequency.setTargetAtTime(hz / 2, t, .07); motor.f.frequency.setTargetAtTime((isF1(k) ? 1100 : sporty(k) ? 420 : 240) + gas * (sporty(k) ? 900 : 420) + v * 14, t, .08); motor.g.gain.setTargetAtTime(on ? .07 + gas * .06 : 0, t, .08); motor.sg.gain.setTargetAtTime(on && slip > 2.2 ? Math.min(2.2, slip * .3) : 0, t, .05);
 };
 const burst = (v, type, f0, f1, len, rate = 1, to) => { if (!ac) return; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime; s.buffer = hush; s.playbackRate.value = rate; f.type = type; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + len); s.connect(f).connect(g).connect(to || out); s.start(t, 1 + Math.random()); s.stop(t + len + .02); };
 const smash = (v, to) => burst(v * 14, 'highpass', 2200, 1600, .7, 2.5, to), plop = (v, to) => burst(v * 6, 'lowpass', 2600, 240, 1.3, 1, to);
@@ -2656,8 +2947,8 @@ const hear = dt => {
   for (const v of voices) {
     v.rest -= dt; const c = v.c; if (!c) continue; const d = away(c), sp = pace(c), jump = !(Math.abs(d - v.d) <= 12); if (jump) { v.c = null; v.rest = .25; v.all.gain.setTargetAtTime(0, t, .02); continue; } // it has been moved elsewhere in town
     v.dv = lerp(v.dv, (d - v.d) / dt, 1 - Math.exp(-dt * 12)); v.d = d; v.gas = lerp(v.gas, clamp((sp - v.v) / dt / 2.5, 0, 1), 1 - Math.exp(-dt * 5)); v.v = sp;
-    const k = v.fresh ? .001 : .07, bend = 343 / (343 + clamp(v.dv, -80, 80)), hz = note(c.k, sp) * (c.max || 1) * bend, dull = within / (1 + d / 45), big = c.k === 2 ? 1.7 : c.k === 1 ? 1.25 : c.k === F1K ? 1.9 : c.k > 2 ? 1.35 : 1; // the pitch bends as it passes; distance and glass take the top off
-    v.o.frequency.setTargetAtTime(hz, t, k); v.o2.frequency.setTargetAtTime(hz / 2, t, k); v.f.frequency.setTargetAtTime(((c.k === F1K ? 1700 : c.k > 2 ? 700 : 460) + v.gas * (c.k > 2 ? 900 : 420) + sp * 16) * dull, t, k); v.g.gain.setTargetAtTime(EARS.engine * big * (.55 + v.gas * .6 + Math.min(.3, sp * .03)), t, k);
+    const k = v.fresh ? .001 : .07, bend = 343 / (343 + clamp(v.dv, -80, 80)), hz = note(c.k, sp) * (c.max || 1) * bend, dull = within / (1 + d / 45), big = c.k === 2 ? 1.7 : c.k === 1 ? 1.25 : isF1(c.k) ? 1.9 : sporty(c.k) ? 1.35 : 1; // the pitch bends as it passes; distance and glass take the top off
+    v.o.frequency.setTargetAtTime(hz, t, k); v.o2.frequency.setTargetAtTime(hz / 2, t, k); v.f.frequency.setTargetAtTime(((isF1(c.k) ? 1700 : sporty(c.k) ? 700 : 460) + v.gas * (sporty(c.k) ? 900 : 420) + sp * 16) * dull, t, k); v.g.gain.setTargetAtTime(EARS.engine * big * (.55 + v.gas * .6 + Math.min(.3, sp * .03)), t, k);
     v.sf.frequency.setTargetAtTime((420 + sp * 45) * bend * dull, t, k); v.sg.gain.setTargetAtTime(EARS.road * big * Math.min(1.4, (sp / 10) ** 1.5), t, k); // tyres on tarmac
     if (v.fresh) { v.p.positionX ? (v.p.positionX.cancelScheduledValues(t), v.p.positionX.setValueAtTime(c.x, t), v.p.positionY.setValueAtTime(1, t), v.p.positionZ.cancelScheduledValues(t), v.p.positionZ.setValueAtTime(c.z, t)) : putAt(v.p, c.x, 1, c.z); v.fresh = false; } else putAt(v.p, c.x, 1, c.z);
     v.all.gain.setTargetAtTime(silent ? 0 : within * EARS.near / (EARS.near + Math.max(0, d - 2)) * (1 - smooth(EARS.far * .55, EARS.far, d)), t, .06);
@@ -2711,7 +3002,7 @@ const whoMap = () => { // you and everyone else on the big map, over the place n
     used.push(best); words(wg, s, best[0], best[1], 17 * px);
   });
 };
-const mini = () => { const w = 240 / K * MS, k = 336 / 240; mg.fillStyle = '#1f4f78'; mg.fillRect(0, 0, 336, 336); mg.drawImage(mapC, mx(me.x) * MS - w / 2, mz(me.z) * MS - w / 2, w, w, 0, 0, 336, 336); mg.fillStyle = '#ffd23d'; for (const c of cars) mg.fillRect((c.x - me.x) * k + 165, (c.z - me.z) * k + 165, 6, 6); whoMini(); arrow(mg, 168, 168, 17, myCol()); };
+const mini = () => { const w = 240 / K * MS, k = 336 / 240; mg.fillStyle = '#1f4f78'; mg.fillRect(0, 0, 336, 336); mg.drawImage(mapC, mx(me.x) * MS - w / 2, mz(me.z) * MS - w / 2, w, w, 0, 0, 336, 336); mg.fillStyle = '#ffd23d'; for (const c of cars) mg.fillRect((c.x - me.x) * k + 165, (c.z - me.z) * k + 165, 6, 6); trialMini(); whoMini(); arrow(mg, 168, 168, 17, myCol()); };
 const go = (x, z) => { let best = 1e9, q; for (const e of footways) for (let s = 2; s < e.len; s += 5) { const p = G.lane(e, 0, s, wOff(e)), d = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (d < best && (at(p[0], p[1]) & LAND) && near(p[0], p[1]).every(b => !pushOut(b, p[0], p[1], .5))) { best = d; q = p; } } return q; };
 for (const p of PLACES) { const b = document.createElement('button'); b.textContent = p.n; b.style.left = clamp(p.lx / M.W * 100, 13, 86) + '%'; b.style.top = (p.ly + NORTH) / (M.H + NORTH) * 100 + '%'; b.onclick = () => { map(false); jumpTo(() => { me.fly = false; const q = p.yaw === undefined ? go(...p.go) : p.go; me.x = q[0]; me.z = q[1]; me.yaw = p.yaw ?? Math.atan2(me.x - p.x, me.z - p.z); me.pitch = .05; me.y = 0; flyUI(); }); }; $('mapbox').append(b); }
 const map = v => { if (!me.on) return; $('map').hidden = !v; if (v) { document.exitPointerLock?.(); for (const k in keys) keys[k] = false; bg.drawImage(mapC, 0, 0); whoMap(); $('mapx').focus(); } else document.activeElement?.blur(); };
@@ -2756,6 +3047,71 @@ const ed = cityEditor({ T, V3, $, C, scene, cam, gl, objs, tiles, solid, unsolid
   close() { $('hud').hidden = false; for (const k in keys) keys[k] = false; if (!me.third && !me.act && !me.rag) hero.visible = false; drawMap(); if (!me.car && !me.fly && me.y < 3 && near(me.x, me.z).some(b => b.y0 < me.y + 1.6 && b.y1 > me.y + .45 && pushOut(b, me.x, me.z, .2))) { const q = go(me.x, me.z); if (q) { me.x = q[0]; me.z = q[1]; me.y = 0; } } } });
 $('bed').onclick = e => { e.target.blur(); ed.open(); };
 
+// ---------- time trials at the raceway: stop behind the line, drive a lap through every checkpoint, inside the barriers ----------
+const TRIAL = { wait: 3, zone: 30, n: 12, half: 6.4, show: 9 }; // seconds to sit still; how far behind the line counts; checkpoints; half the width of one; how long a result stays up
+const CPS = Array.from({ length: TRIAL.n }, (_, i) => Math.round((i + 1) * LN / (TRIAL.n + 1))); // which samples of the lap they stand on
+const TT = { on: '', V: null, t: 0, sat: 0, next: 0, i: 0, miss: false, splits: [], gap: '', gapT: 0, end: 0, bar: 0, text: '', why: '', best: (() => { try { return JSON.parse(localStorage.getItem('rv-laps')) || {}; } catch (_) { return {}; } })() }; // on: '', 'ready', 'run' or 'done'. best laps by kind of vehicle
+const lapTime = t => { const c = Math.floor(t * 100 + 1e-6); return Math.floor(c / 6000) + ':' + String(Math.floor(c / 100) % 60).padStart(2, '0') + '.' + String(c % 100).padStart(2, '0'); };
+const chime = (f, len = .16, v = .14) => { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(out); o.start(t); o.stop(t + len + .02); };
+const lineRy = q => Math.atan2(-q.fx, -q.fz);
+const trialBar = (() => { // the banner, let down from the start gantry
+  const W = 13.3, H = 1.7, c = document.createElement('canvas'), g = c.getContext('2d'), q = LAP[0], o = new T.Group(); c.width = 2048; c.height = 262; const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
+  const m = new T.MeshBasicMaterial({ map: tex }), geo = new T.PlaneGeometry(W, H).translate(0, -H / 2, 0); for (const s of [0, PI]) { const p = new T.Mesh(geo, m); p.rotation.y = s; p.position.z = s ? -.02 : .02; o.add(p); }
+  o.position.set(q.x - q.fx * .3, 4.85, q.z - q.fz * .3); o.rotation.y = lineRy(q); o.visible = false; scene.add(o);
+  const draw = (a, b, back, ink) => { g.fillStyle = back; g.fillRect(0, 0, 2048, 262); for (const x0 of [0, 2048 - 264]) for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { g.fillStyle = (i + j) % 2 ? '#17181c' : '#fff'; g.fillRect(x0 + i * 44, j * 44, 44, 44); } g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 132px "Barlow Condensed","Arial Narrow",Arial'; g.fillText(a, 1024, b ? 92 : 138, 1440); if (b) { g.font = '700 84px "Barlow Condensed","Arial Narrow",Arial'; g.fillText(b, 1024, 204, 1440); } tex.needsUpdate = true; };
+  return { o, set(k) { if (TT.text === k) return; TT.text = k; if (k === 'ready') draw('TIME TRIAL READY', 'Cross the line to start', '#1f5a3c', '#f4ecdc'); else if (k) draw('FINISH', '', '#17181c', '#fff'); } };
+})();
+const gates = [0, 1].map(k => { // the next checkpoint in yellow, and the one after it in white
+  const o = new T.Group(), mat = a => new T.MeshBasicMaterial({ color: k ? '#ffffff' : '#ffc21a', transparent: a < 1, opacity: a, depthWrite: a === 1, side: T.DoubleSide }), W = TRIAL.half * 2;
+  for (const s of [-1, 1]) { const p = new T.Mesh(new T.CylinderGeometry(.2, .2, 3.4, 10).translate(0, 1.7, 0), mat(1)); p.position.x = s * TRIAL.half; o.add(p); }
+  const line = new T.Mesh(new T.PlaneGeometry(W, 1.8).rotateX(-PI / 2), mat(k ? .45 : .85)), veil = new T.Mesh(new T.PlaneGeometry(W, 3).translate(0, 1.5, 0), mat(k ? .1 : .3)); line.position.y = .07; o.add(line, veil); o.visible = false; scene.add(o); return o;
+});
+const trialGates = () => gates.forEach((o, k) => { const c = TT.on === 'run' ? CPS[TT.next + k] : undefined; o.visible = c !== undefined; if (o.visible) { const q = LAP[c]; o.position.set(q.x, 0, q.z); o.rotation.y = lineRy(q); } });
+const offLine = (q, x, z) => [(x - q.x) * q.fx + (z - q.z) * q.fz, (x - q.x) * q.fz - (z - q.z) * q.fx]; // how far past a sample of the lap, and how far to its left
+const crossed = (q, a, b, l, r) => { const [u0] = offLine(q, a[0], a[1]), [u1] = offLine(q, b[0], b[1]); if (u0 >= 0 || u1 < 0 || u1 - u0 > 12) return -1; const f = u0 / (u0 - u1), [, o] = offLine(q, lerp(a[0], b[0], f), lerp(a[1], b[1], f)); return o < l && o > -r ? f : -1; }; // driven over going forwards? how far through the frame, or -1
+const trialEnd = why => { const run = TT.on === 'run'; TT.on = ''; TT.sat = 0; TT.V = null; trialGates(); if (run && why) { TT.why = why; say(why + ': time trial cancelled'); chime(196, .5); } };
+const trialUI = (a, t, b, c, bad) => { const set = (id, s) => { const e = $(id); if (e.textContent !== s) e.textContent = s; }; $('trial').hidden = !a; if (!a) return; set('trh', a); set('trt', t); set('trs', b); set('trb', c); $('trt').hidden = !t; $('trb').hidden = !c; $('trs').classList.toggle('bad', !!bad); };
+const bestText = k => TT.best[k] ? 'Best in this car ' + lapTime(TT.best[k].t) : '';
+function trial(dt) {
+  const V = me.car && !me.pas && !me.act ? me.car : null, at0 = LAP[0]; let near0 = '';
+  if (TT.on === 'ready' || TT.on === 'run') { if (V !== TT.V) trialEnd('You got out'); }
+  if (!V) TT.nose = null;
+  else {
+    const nose = [V.x + V.F.x * V.len / 2, V.z + V.F.z * V.len / 2], was = TT.V === V && TT.nose || nose, [u, o] = offLine(at0, nose[0], nose[1]), still = V.v.length() < .6, ahead = V.F.x * at0.fx + V.F.z * at0.fz > .8, on = o < at0.ol && o > -at0.or; TT.nose = nose;
+    if (TT.on === '' || TT.on === 'done') {
+      const here = on && ahead && still && V.wheels > 1; TT.sat = here && u <= 0 && u > -TRIAL.zone ? TT.sat + dt : 0;
+      if (TT.sat > .5) near0 = 'wait'; else if (here && u > 0 && u < V.len + 1 && TT.on === '') near0 = 'over';
+      if (TT.sat >= TRIAL.wait) { TT.on = 'ready'; TT.V = V; near0 = ''; trialBar.set('ready'); chime(660); }
+    } else if (TT.on === 'ready') {
+      const f = crossed(at0, was, nose, at0.ol, at0.or);
+      if (f >= 0) { Object.assign(TT, { on: 'run', t: dt * (1 - f), next: 0, i: 0, miss: false, splits: [], gap: '', why: '' }); trialGates(); chime(880, .4, .2); }
+      else if (!on || u > 0 || u < -TRIAL.zone - 15) trialEnd();
+    } else {
+      let b = 1e9, i = TT.i; for (let k = -15; k <= 15; k++) { const j = (TT.i + k + LN) % LN, q = LAP[j], d = (q.x - V.x) ** 2 + (q.z - V.z) ** 2; if (d < b) { b = d; i = j; } } TT.i = i; // follow the car round, so another stretch of track close by can't be mistaken for this one
+      const q = LAP[i], [a, l] = offLine(q, V.x, V.z);
+      if (l > q.ol + .2 || l < -q.or - .2 || Math.abs(a) > 8) trialEnd('You left the track');
+      else {
+        const c = CPS[TT.next], f = c === undefined ? crossed(at0, was, nose, at0.ol, at0.or) : crossed(LAP[c], was, nose, TRIAL.half, TRIAL.half), old = TT.best[V.k];
+        if (f >= 0) {
+          const t = TT.t + dt * f, d = old && (c === undefined ? old.t : old.s[TT.next]) !== undefined ? t - (c === undefined ? old.t : old.s[TT.next]) : null; TT.gap = d === null ? '' : (d < 0 ? '-' : '+') + Math.abs(d).toFixed(2) + ' s'; TT.gapT = 2.5;
+          if (c !== undefined) { TT.splits.push(t); TT.next++; TT.miss = false; trialGates(); chime(TT.next === TRIAL.n ? 990 : 740); if (TT.next === TRIAL.n) trialBar.set('finish'); }
+          else {
+            const first = !old, better = first || t < old.t; if (better) { TT.best[V.k] = { t, s: TT.splits }; try { localStorage.setItem('rv-laps', JSON.stringify(TT.best)); } catch (_) { } }
+            Object.assign(TT, { on: 'done', t, end: TRIAL.show, sat: 0, last: { t, k: V.k, better, first, was: old?.t } }); trialGates(); say('Lap time ' + lapTime(t) + (better && !first ? ', a new best!' : '')); for (const [n, h] of [[0, 660], [130, 880], [260, 1100]]) setTimeout(() => chime(h, .3, .2), n);
+          }
+        }
+        if (TT.on === 'run') { TT.t += dt; const past = c === undefined || f >= 0 ? 0 : ((i - c + LN * 1.5) % LN) - LN / 2; if (!TT.miss && past > 4 && past < LN / 4) { TT.miss = true; say('Missed checkpoint ' + (TT.next + 1)); chime(220, .3); } }
+      }
+    }
+  }
+  if (TT.on === 'done' && (TT.end -= dt) <= 0) { TT.on = ''; TT.V = null; } if (TT.gapT > 0 && (TT.gapT -= dt) <= 0) TT.gap = '';
+  const down = TT.on === 'ready' || TT.on === 'run' && TT.next === TRIAL.n; TT.bar = clamp(TT.bar + (down ? dt : -dt) * (calm ? 99 : 2.5), 0, 1); trialBar.o.visible = TT.bar > 0; trialBar.o.scale.y = Math.max(.01, TT.bar);
+  const k = V?.k; if (TT.on === 'run') trialUI('Time trial', lapTime(TT.t), TT.miss ? 'Go back to checkpoint ' + (TT.next + 1) : TT.next < TRIAL.n ? 'Checkpoint ' + (TT.next + 1) + ' of ' + TRIAL.n : 'To the finish line', TT.gap || bestText(k), TT.miss);
+  else if (TT.on === 'ready') trialUI('Time trial ready', '', 'Cross the line to start', bestText(k)); else if (near0 === 'wait') trialUI('Time trial', '', 'Hold still: ' + Math.ceil(TRIAL.wait - TT.sat), bestText(k)); else if (near0 === 'over') trialUI('Time trial', '', 'Back up behind the line', '');
+  else if (TT.on === 'done') { const L = TT.last; trialUI(L.better ? 'New best lap' : 'Lap complete', lapTime(L.t), L.first ? 'First lap in this car' : L.better ? 'Was ' + lapTime(L.was) : lapTime(L.t - L.was).replace(/^0:0?/, '') + ' s off your best', L.better ? '' : bestText(L.k)); } else trialUI();
+}
+const trialMini = () => { if (TT.on !== 'run') return; const k = 336 / 240; for (let n = TRIAL.n - 1; n >= TT.next; n--) { const q = LAP[CPS[n]]; mg.beginPath(); mg.arc(168 + (q.x - me.x) * k, 168 + (q.z - me.z) * k, n === TT.next ? 10 : 7, 0, 7); mg.fillStyle = n === TT.next ? '#ffc21a' : '#fff'; mg.fill(); mg.strokeStyle = '#17191d'; mg.lineWidth = 3; mg.stroke(); } }; // checkpoints still to come
+
 // ---------- main loop ----------
 const size = () => { gl.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); glowM.uniforms.H.value = innerHeight * ratio * .9; }; addEventListener('resize', size); size();
 let last = performance.now(), T0 = 0, frames = 0, slow = 0, here = '', hintWas, shot = false;
@@ -2763,9 +3119,9 @@ const LX = X(700), LZ = Z(440);
 function tick(dt) {
   if (!blind) padTick(dt);
   const still = ed.on && ed.frozen; T0 += dt; U.time.value = T0; if (!ed.on) { moveDoors(dt); hour = (hour + dt / 55) % 24; } light(); if (!still) { paintSignals(T0); moveCars(dt, T0); moveTrains(dt); }
-  if (ed.on) { ed.tick(dt); focus.x = cam.position.x; focus.z = cam.position.z; }
+  if (ed.on) { if (TT.on === 'run') trialEnd('You opened the editor'); ed.tick(dt); focus.x = cam.position.x; focus.z = cam.position.z; }
   else if (me.on && !shot) {
-    if ((fi.st || fi.m) && (me.act || me.rag || me.car)) fightOff(); if (lk.p && (me.act || me.rag || me.car)) { lockTo(null); lk.had = false; lk.box = 0; lockMark(); } if (me.act) act(dt); else if (me.rag) ragdoll(dt); else if (me.car) { if (!me.pas) drive(dt); } else walk(dt); wrecks(dt); focus.x = me.x; focus.z = me.z;
+    if ((fi.st || fi.m) && (me.act || me.rag || me.car)) fightOff(); if (lk.p && (me.act || me.rag || me.car)) { lockTo(null); lk.had = false; lk.box = 0; lockMark(); } if (me.act) act(dt); else if (me.rag) ragdoll(dt); else if (me.car) { if (!me.pas) drive(dt); } else walk(dt); wrecks(dt); trial(dt); focus.x = me.x; focus.z = me.z;
     if (frames % 6 === 0) { mini(); if (!$('map').hidden) whoMap(); const u = fade ? null : use(), s = u && u.s ? (isTouch ? u.s : (pad.on ? padName(3) : 'E') + '  ' + u.s) : ''; if (s !== hintWas) { hintWas = s; $('hint').hidden = !s; $('hint').textContent = s; } let p, best = 190; for (const q of PLACES) { const d = Math.hypot(q.x - me.x, q.z - me.z); if (d < best) { best = d; p = q; } } if (p && p.n !== here) { here = p.n; if (!me.fly) say(p.n); } }
   } else if (!shot) { const a = calm ? .35 : .35 + Math.sin(T0 * .03) * .25, w = innerWidth > 900 ? 1 : 0; cam.position.set(LX - Math.sin(a) * 430 + 60, 150, LZ + Math.cos(a) * 470); cam.lookAt(LX - 150 * w, 10 - 70 * (1 - w), LZ - 60); }
   netTick(dt); if (!still) { moveMates(dt); if (me.pas) ridden(dt); movePeds(dt); } cabin(); // after the vehicles, so people react to where those really are
@@ -2781,6 +3137,6 @@ function loop(now) {
 const hot = self.claude?.hot; hot?.snapshot?.(() => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, hour, on: me.on, fly: me.fly, third: me.third, zoom: me.zoom }));
 const ready = d => { if (d && typeof d.x === 'number') { me.x = d.x; me.y = d.y; me.z = d.z; me.yaw = d.yaw; me.pitch = d.pitch; hour = d.hour; me.fly = !!d.fly; me.cy = me.y + 1.68; flyUI(); if (d.zoom) me.zoom = d.zoom; if (d.third) person(true); if (d.on) start(); } $('go').disabled = false; $('go').textContent = 'Start walking'; requestAnimationFrame(loop); };
 hot?.ready ? hot.ready(ready) : ready(hot?.data);
-self.riverview = { F1K, F1P, f1Keep, f1Back, pilotUp, SPEC, LAP, repair, dentUp, hurtCar, ENTRY, PIT, PADDOCK, LOT, PITS, STANDS, DECKAT, deckAt, RB, floorAt, volume, mute, level: () => ({ vol, quiet, gain: loud(), now: out?.gain.value, running: ac?.state }), SEATS, PAD, pad, stick, padTick, ROLL, rollWheels, spinI, carI, dentBook, uidOf, struck, wake, carOf, freeSeat, sitIn, idOf, canUse: use, scrap, unsolid, FAR, farP, codeOf, wear, JK, rival, onMe, memOf, punchMe, punchMate, takePunch, wallop, fromGuest, fromHost, spar: SPAR, mates, MATE, join, leave, hopIn, hopOut, buddy, drv, feet, BOT, SHARE, relocate, DRIVE, net, NETW, netV, hostGame, stopHosting, joinGame, leaveGame, snapFor, stateOf, sound, EARS, voices: () => voices, hear, honk, heardAt, engine, look, lk, LOCK, lockHold, lockTo, lockDir, sparring, fi, dodge: sidestep, DODGE, hop, dodgy, blocking, MIND, mind, witness, recall, driverOut, eject, knock, findBlocks, sees, rejoin, towards, MOVES, BRAWL, attack, fpG, hearts: () => arms, ed, objs, solidsAt: near, PED, pedHit, pedFall, pedJoints, pm, ragStart, ragEnd, struckBy, bail, RAG, heroJoints, enterCar, leaveCar, doorOf, doors, seatOf, GAIT, gait, legIK, legs, heroIn, blocks: typeof blocks === 'undefined' ? [] : blocks, KIND, scene, unsolid, RAMPS, rampUp, loose, flying, makeRide, upright, floorAt, letGo, parked, left, near, pushOut, dry, boxOf, SPEC, getIn, getOut, ride, hero, cam, camBlocked, person, me, cars, peds, keys, tick, gl, start, use: doUse, G, X, Z, at, bl, trees, map, time: h => hour = h, view: (x, y, z, a, b, c) => { shot = true; hero.visible = false; cam.position.set(x, y, z); cam.lookAt(a, b, c); }, free: () => { shot = false; }, get hour() { return hour; } };
+self.riverview = { TT, TRIAL, CPS, trialEnd, FAMILY, isCar, isVan, F1K, F1P: F1S[0], F1S, f1Keep, f1Back, pilotUp, SPEC, LAP, repair, dentUp, hurtCar, ENTRY, PIT, PADDOCK, LOT, PITS, STANDS, DECKAT, deckAt, RB, floorAt, volume, mute, level: () => ({ vol, quiet, gain: loud(), now: out?.gain.value, running: ac?.state }), SEATS, PAD, pad, stick, padTick, ROLL, rollWheels, spinI, carI, dentBook, uidOf, struck, wake, carOf, freeSeat, sitIn, idOf, canUse: use, scrap, unsolid, FAR, farP, codeOf, wear, JK, rival, onMe, memOf, punchMe, punchMate, takePunch, wallop, fromGuest, fromHost, spar: SPAR, mates, MATE, join, leave, hopIn, hopOut, buddy, drv, feet, BOT, SHARE, relocate, DRIVE, net, NETW, netV, hostGame, stopHosting, joinGame, leaveGame, snapFor, stateOf, sound, EARS, voices: () => voices, hear, honk, heardAt, engine, look, lk, LOCK, lockHold, lockTo, lockDir, sparring, fi, dodge: sidestep, DODGE, hop, dodgy, blocking, MIND, mind, witness, recall, driverOut, eject, knock, findBlocks, sees, rejoin, towards, MOVES, BRAWL, attack, fpG, hearts: () => arms, ed, objs, solidsAt: near, PED, pedHit, pedFall, pedJoints, pm, ragStart, ragEnd, struckBy, bail, RAG, heroJoints, enterCar, leaveCar, doorOf, doors, seatOf, GAIT, gait, legIK, legs, heroIn, blocks: typeof blocks === 'undefined' ? [] : blocks, KIND, scene, unsolid, RAMPS, rampUp, loose, flying, makeRide, upright, floorAt, letGo, parked, left, near, pushOut, dry, boxOf, SPEC, getIn, getOut, ride, hero, cam, camBlocked, person, me, cars, peds, keys, tick, gl, start, use: doUse, G, X, Z, at, bl, trees, map, time: h => hour = h, view: (x, y, z, a, b, c) => { shot = true; hero.visible = false; cam.position.set(x, y, z); cam.lookAt(a, b, c); }, free: () => { shot = false; }, get hour() { return hour; } };
 }
 }

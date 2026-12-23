@@ -64,13 +64,14 @@ dt{font-weight:600;color:#fff}dd{color:#d2d0c8}dd{margin:0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 #mapbox #whoc{position:absolute;inset:0;z-index:3;pointer-events:none}
 .padsel{outline:4px solid #ffc21a!important;outline-offset:2px;z-index:2}.pad,.pad *{cursor:none!important}
+#trial{position:fixed;top:84px;right:14px;width:236px;padding:16px 20px 13px;font:600 18px/1.25 "Barlow Condensed","Arial Narrow",Arial;pointer-events:none}#trial>*{display:block}#trt{font:800 46px/1.05 "Barlow Condensed","Arial Narrow",Arial;font-variant-numeric:tabular-nums}#trh,#trb{color:#d2d0c8}#trs.bad{color:#ffc21a}@media(max-width:640px){#trial{top:250px;width:176px;padding:12px 16px 10px;font-size:15px}#trt{font-size:34px}}
 </style></head><body>
 <canvas id="view" aria-label="3D view of Riverview City"></canvas>
 <main id="intro" class="plate">
 <h1>RIVERVIEW<i>CITY</i></h1>
 <p id="sub">A great British city • 1996</p>
 <p>Follow the river from the docks to the suburbs. Take the lift up Civic Tower for the view, or catch the metro across town.</p>
-<dl id="keys"><dt>W A S D</dt><dd>Walk</dd><dt>Mouse</dt><dd>Look around</dd><dt>Shift, Space</dt><dd>Run, jump (dodge in a fight)</dd><dt>E</dt><dd>Steal a car, get out, use the lift</dd><dt>In a car</dt><dd>W A S D drive, Space handbrake, H horn, R repair</dd><dt>Click</dt><dd>Punch, three in a row for a combo</dd><dt>Right click</dt><dd>Hold to lock on to someone</dd><dt>M</dt><dd>Map, with quick travel</dd><dt>V</dt><dd>Third person, scroll to zoom</dd><dt>F, B</dt><dd>Fly, edit the world</dd><dt>[ and ]</dt><dd>Change the time of day</dd><dt>- and +</dt><dd>Change the volume</dd></dl>
+<dl id="keys"><dt>W A S D</dt><dd>Walk</dd><dt>Mouse</dt><dd>Look around</dd><dt>Shift, Space</dt><dd>Run, jump (dodge in a fight)</dd><dt>E</dt><dd>Steal a car, get out, use the lift</dd><dt>In a car</dt><dd>W A S D drive, Space handbrake, H horn, R repair</dd><dt>Raceway</dt><dd>Stop behind the start line for a time trial</dd><dt>Click</dt><dd>Punch, three in a row for a combo</dd><dt>Right click</dt><dd>Hold to lock on to someone</dd><dt>M</dt><dd>Map, with quick travel</dd><dt>V</dt><dd>Third person, scroll to zoom</dd><dt>F, B</dt><dd>Fly, edit the world</dd><dt>[ and ]</dt><dd>Change the time of day</dd><dt>- and +</dt><dd>Change the volume</dd></dl>
 <button id="go" disabled>Building the city…</button>
 </main>
 <div id="hurt"></div><i id="lockon" hidden></i>
@@ -79,6 +80,7 @@ dt{font-weight:600;color:#fff}dd{color:#d2d0c8}dd{margin:0}
 <div id="tools"><button id="bmap">Map</button><button id="bview">Third person</button><button id="bfly" aria-pressed="false">Fly</button><div id="snd"><button id="bsnd" aria-pressed="true">Sound on</button><input id="vol" type="range" min="0" max="100" step="5" value="100" aria-label="Volume"></div><button id="bed">Edit world</button></div>
 <button id="mini" aria-label="Open the map"><canvas id="mc" width="336" height="336"></canvas></button>
 <div id="speed" class="plate" hidden><b id="mph">0</b> mph<span><i id="hp"></i></span></div>
+<div id="trial" class="plate" hidden><span id="trh"></span><b id="trt"></b><span id="trs"></span><span id="trb"></span></div>
 <button id="repair" hidden disabled>Repair</button>
 <button id="hint" hidden></button>
 <div id="touch" hidden><div id="stick"><i id="nub"></i></div><button id="jump">Jump</button><button id="bpunch">Punch</button><button id="block" aria-pressed="false">Lock on</button></div>
