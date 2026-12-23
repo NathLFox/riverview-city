@@ -30,7 +30,7 @@ const family = ({ len, body, belt, roof, ax, r = .3, trim, doors, paint, more })
   if (trim.strip) on((ax[0] + ax[1]) / 2, trim.strip, w - .008, ax[1] - ax[0] - .74, .05, .03, trim.stripCol || GREY);
   for (const [, e] of doors) on(e + .17, belt - .16, w - .016, .15, .045, .05, trim.handle || BLACK);
   on(f0 - .2, belt + .02, wb + .075, .09, .1, .15, trim.mirror || BLACK);
-  for (const x of ax) both(s => { const P = []; for (let i = 0; i <= 10; i++) { const a = lerp(-.12, PI + .12, i / 10); P.push([x + Math.cos(a) * (r + .065), r + Math.sin(a) * (r + .065), s * (w + .004)]); } poly(P, [0, 0, s], '#0d0e10'); }); wheels(b, ax, w - .115, r);
+  for (const x of ax) both(s => { const P = []; for (let i = 0; i <= 10; i++) { const a = lerp(-.12, PI + .12, i / 10); P.push([x + Math.cos(a) * (r + .065), r + Math.sin(a) * (r + .065), s * (w + .004)]); } poly(P, [0, 0, s], '#0d0e10'); }); hollow(b, ax[1], r, r + .06, w - .115, .19); wheels(b, ax, w - .115, r);
   more({ b, L, w, on, both, poly, pane, screen, GLASS, BLACK, GREY, belt, top, Z, X });
   return { len, w: w * 2, h: top + .03, g: b.build(), doors: doors.map(([f, e, gf]) => ({ f, b: e, y0: .3, belt, top: top - .03, gf, up: false })) };
 };

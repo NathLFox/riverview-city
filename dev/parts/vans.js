@@ -25,7 +25,7 @@ const van = ({ len, st, bumpers, ax, r, arch, patches: P0, lamps, door, more }) 
   }
   b.box(0, .2, 0, len - .5, .2, w * 1.7, BLACK);
   for (const x of ax) both(s => { const c = [x, r, s * (w + .006), 0, 0, s]; for (const [R, col, out] of [[r + .1, arch, 0], [r + .055, '#0b0c0e', .003]]) for (let i = 0; i < 12; i++) { const at = k => { const a = lerp(-.12, PI + .12, k / 12); return [x + Math.cos(a) * R, r + Math.sin(a) * R, s * (w + .006 + out), 0, 0, s]; }, q = [[c[0], c[1], s * (w + .006 + out), 0, 0, s], at(i), at(i + 1)]; put(s > 0 ? q : q.reverse(), col); } });
-  wheels(b, ax, w - .115, r); more({ ...kit, b });
+  hollow(b, ax[1], r, r + .05, w - .115, .3); wheels(b, ax, w - .115, r); more({ ...kit, b });
   const [front, back] = [0, 1].map(i => { const l = new Batch(); both(s => lamps[i](l, s)); return l.build(); });
   return { len, w: w * 2, h: Math.max(...st.map(s => s[3])) + .02, g: b.build(), lamps: [front, back], doors: [door] };
 };

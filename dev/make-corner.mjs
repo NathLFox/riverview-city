@@ -1,0 +1,13 @@
+// rebuilds the industrial corner the user arranged in Firefox inside the Chrome city, as removals and copies in map.js `locked` (ids cut-/copy-corner-*). Needs dev/rv/corner-fx.json and corner-now.json (shootrv.mjs corner)
+import fs from 'node:fs'; import { createRequire } from 'node:module';
+const L = f => JSON.parse(fs.readFileSync(new URL('./rv/corner-' + f + '.json', import.meta.url))), fx = L('fx'), now = L('now'), locked = createRequire(import.meta.url)('../map.js').locked, ANCHOR = 'warehouse@-445.4,830.4', near = (o, p) => p.some(q => q.id === o.id);
+const inside = o => { const [x, z] = o.t; return o.n === 'Warehouse' ? x > -560 && z > 715 && z < 880 && x < (z > 812 ? -236 : -205) : o.n === 'Tree' && x > -500 && x < -205 && z > 700 && z < 862; };
+const add = {}, r4 = v => Math.round(v * 1e4) / 1e4, report = []; if (now.some(o => o.id === ANCHOR)) throw Error('anchor is in the Chrome city');
+for (const o of now) if (inside(o) && !near(o, fx) && !locked[o.id]) add[o.id] = { unless: ANCHOR, del: 1, n: o.n, t: [...[o.was[0], 0, o.was[1], o.was[2]].map(r4), 1, 1, 1] };
+let k = 0; const used = {};
+for (const o of fx) { if (!inside(o) || o.del || near(o, now)) continue; const S = q => q.s[0] || [q.size, q.size, q.size], key = q => q.np + '|' + q.nv + '|' + q.cols.slice(0, 2);
+  const pool = now.filter(q => q.n === o.n && !locked[q.id] && !add[q.id] && !q.del); let c = pool.filter(q => key(q) === key(o)), exact = c.length > 0; if (!exact) c = pool.filter(q => q.np === o.np && q.nv === o.nv && q.cols[0] === o.cols[0]); if (!c.length) c = pool.filter(q => q.np === o.np && q.nv === o.nv);
+  const off = q => S(q).reduce((a, v, i) => Math.max(a, Math.abs(Math.log(S(o)[i] / v))), 0), q = c.sort((a, b) => off(a) - off(b))[0], f = o.n === 'Tree' ? [o.size / q.size, o.size / q.size, o.size / q.size] : [0, 2, 1].map(i => S(o)[i] / S(q)[i]);
+  const id = 'copy-corner-' + (o.n === 'Tree' ? 't' : 'w') + ++k; add[id] = { unless: ANCHOR, src: q.id, n: o.n, t: [r4(o.t[0]), 0, r4(o.t[1]), r4(o.t[2]), ...f.map(r4)] }; report.push([id, 'for', o.id, exact ? 'same colours' : 'NEAR colours', 'stretch', f.map(v => v.toFixed(2)).join(' ')].join(' ')); }
+const out = { ...Object.fromEntries(Object.entries(locked).filter(([, v]) => !v.unless)), ...add }, F = new URL('../map.js', import.meta.url); let s = fs.readFileSync(F, 'utf8'); const a = s.indexOf('  locked: {'), b = s.indexOf('} },', a); if (a < 0 || b < 0) throw Error('locked block');
+fs.writeFileSync(F, s.slice(0, a) + '  locked: {\n' + Object.entries(out).map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n') + s.slice(b + 1)); console.log('removed', Object.values(add).filter(v => v.del).length, 'added', k, '\n' + report.join('\n'));

@@ -1,0 +1,3 @@
+// every vehicle's name, and the hint you see beside it: shootrv.mjs carnames
+export default async ({ ev, snap, frames }) => { console.log(await ev('riverview.SPEC.map((s,k)=>k+" "+s.n).join(", ")')); await ev('riverview.person(true);riverview.time(13)');
+  for (const k of [0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]) { await ev(`(()=>{const r=riverview,P=r.parked.find(p=>p.k===${k}&&!p.gone),a=P.ry;r.me.car=null;Object.assign(r.me,{x:P.x-Math.sin(a)*1.9,z:P.z-Math.cos(a)*1.9,y:0,vx:0,vz:0})})()`); await frames(14); console.log(k, await ev("document.getElementById('hint').hidden?'(no hint)':document.getElementById('hint').textContent")); if (k === 3) await snap('carnames'); } };

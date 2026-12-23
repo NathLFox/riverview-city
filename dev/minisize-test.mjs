@@ -1,0 +1,2 @@
+// size of the small map's picture (iPhones refuse a canvas over 16,777,216 pixels): shootrv.mjs minisize
+export default async ({ ev }) => console.log('small map picture', await ev(`(()=>{const r=riverview,g=document.getElementById('mc').getContext('2d'),o=g.drawImage;let c;g.drawImage=function(i,...a){c??=i;return o.call(this,i,...a)};r.mini();delete g.drawImage;return JSON.stringify({w:c.width,h:c.height,pixels:c.width*c.height,fitsPhones:c.width*c.height<=16777216})})()`));

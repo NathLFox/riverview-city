@@ -35,7 +35,7 @@ const BUS = (() => {
   b.box(4.39, 2.655, 0, .035, .3, 1.5, GASKET).box(4.49, .47, 0, .03, .12, .54, '#eceae2').box(-4.5, .42, 0, .03, .12, .54, '#eeb81c').box(-4.48, .3, .55, .12, .08, .08, '#55585d'); // blind box, plates, exhaust
   both(s => { b.box(4.36, 2.3, s * 1.3, .05, .04, .26, BLACK).box(4.38, 1.93, s * 1.42, .09, .36, .2, BLACK).box(4.33, 1.96, s * 1.42, .012, .3, .16, '#9fb0b8'); b.geo(new T.BoxGeometry(.02, .025, .74).rotateX(s * .16), mat4(4.475, 1.37, s * .5), BLACK); });
   const AX = [-2.6, 2.2], r = .48; for (const x of AX) both(s => { const c = [x, r, s * 1.206], q = []; for (let i = 0; i < 12; i++) { const at = k => { const a = lerp(-.1, PI + .1, k / 12); return [x + Math.cos(a) * (r + .1), r + Math.sin(a) * (r + .1), s * 1.206]; }; const A = at(i), B = at(i + 1); q.push(...c, ...(s > 0 ? A : B), ...(s > 0 ? B : A)); } const h = new T.BufferGeometry(); h.setAttribute('position', new T.Float32BufferAttribute(q, 3)); h.computeVertexNormals(); b.geo(h, null, GASKET); });
-  wheels(b, AX, 1.085, r);
+  hollow(b, AX[1], r, r + .09, 1.085, .28); wheels(b, AX, 1.085, r);
   // what shines: headlamps and the destination blind at the front, tail lamps at the back
   const front = new Batch(), back = new Batch(), FONT = { 9: 'EHHFBBE', 6: 'EGGPHHE', R: 'PHHPKIH', O: 'EHHHHHE', M: 'HRVVHHH', S: 'FGGEBBP', L: 'GGGGGGV', E: 'VGGPGGV', Y: 'HHKEEEE' }, bits = { E: 14, H: 17, F: 15, B: 1, G: 16, P: 30, K: 18, I: 18, R: 27, V: 31 };
   both(s => { front.box(4.455, .77, s * .77, .04, .16, .24, '#fff'); back.box(-4.51, .85, s * 1.0, .04, .12, .13, '#ff2018').box(-4.51, 1.21, s * 1.0, .04, .12, .13, '#ff2018'); });

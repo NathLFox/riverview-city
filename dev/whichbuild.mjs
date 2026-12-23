@@ -1,0 +1,15 @@
+// does a browser build the same city? node dev/whichbuild.mjs chrome|edge [extra browser flags]
+import { spawn } from 'node:child_process'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+const [who, ...flags] = process.argv.slice(2), root = process.env.RVROOT || path.join(import.meta.dirname, '..'), exe = who === 'chrome' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', sleep = ms => new Promise(r => setTimeout(r, ms));
+const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : path.basename(q.url)); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': f.endsWith('js') ? 'text/javascript' : 'text/html; charset=utf-8' }); r.end(fs.readFileSync(f)); }); await new Promise(r => srv.listen(0, r));
+const prof = path.join(import.meta.dirname, 'rv', 'which' + process.pid), b = spawn(exe, [...(process.env.HEADED ? ['--window-position=-4000,-4000'] : ['--headless=new']), '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0', '--user-data-dir=' + prof, '--window-size=1280,760', ...flags, 'about:blank']);
+try {
+  let port; for (let i = 0; i < 200 && !port; i++) { try { port = fs.readFileSync(path.join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch { await sleep(100); } }
+  let tab; for (let i = 0; i < 50 && !tab; i++) { tab = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page'); await sleep(100); }
+  const ws = new WebSocket(tab.webSocketDebuggerUrl), wait = {}; let id = 0; await new Promise(r => ws.onopen = r); ws.onmessage = m => { const d = JSON.parse(m.data); wait[d.id]?.(d.result); };
+  const cmd = (method, params = {}) => new Promise(r => { wait[++id] = r; ws.send(JSON.stringify({ id, method, params })); }), ev = async e => (await cmd('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result?.value;
+  await cmd('Page.enable'); await cmd('Page.navigate', { url: `http://localhost:${srv.address().port}/` }); for (let i = 0; i < 400 && !await ev('!!self.riverview'); i++) await sleep(100);
+  console.log(who, flags.join(' '), await ev(`(()=>{const r=riverview,have=new Set(r.objs.map(o=>o.id)),m=Object.keys(RV.locked).filter(i=>!have.has(i));let h=0;for(const i of [...have].filter(i=>!i.startsWith('copy-')).sort())for(let k=0;k<i.length;k++)h=h*31+i.charCodeAt(k)|0;const g=r.gl.getContext(),x=g.getExtension('WEBGL_debug_renderer_info');return JSON.stringify({objects:have.size,print:h,missing:m,gpu:x&&g.getParameter(x.UNMASKED_RENDERER_WEBGL)})})()`));
+  if (process.env.SAVE) fs.writeFileSync(path.join(import.meta.dirname, 'rv', process.env.SAVE), await ev(`JSON.stringify(riverview.objs.map(o=>[o.id,o.name,o.t.x,o.t.z,o.t.ry]))`));
+  ws.send(JSON.stringify({ id: 9999, method: 'Browser.close' })); await sleep(500);
+} finally { b.kill(); srv.close(); } process.exit();

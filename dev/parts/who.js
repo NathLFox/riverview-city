@@ -7,12 +7,12 @@ const whoDot = (g, x, y, s, m) => { // a dot with a nose pointing the way they f
 };
 const words = (g, s, x, y, size) => { g.font = '700 ' + size + 'px "Barlow Condensed","Arial Narrow",Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = '#14161a'; g.lineWidth = size * .28; g.strokeText(s, x, y); g.fillStyle = '#fff'; g.fillText(s, x, y); };
 const farText = d => d < 1000 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1) + ' km';
-const whoMini = () => { // the small map covers 120 m each way; anyone beyond that gets an arrow on the rim
-  const c = 168, k = 336 / 240, lim = c - WHO.edge, used = [];
+const whoMini = () => { // anyone off the edge of the small map gets an arrow on its rim
+  const { width: W, height: H } = mg.canvas, cx = W / 2, cy = H / 2, k = MINI.k, used = [];
   for (const m of mates) {
-    if (m.car && m.car === me.car) continue; const dx = m.x - me.x, dz = m.z - me.z, d = Math.hypot(dx, dz), far = Math.max(Math.abs(dx), Math.abs(dz)) * k; if (far <= lim) { whoDot(mg, c + dx * k, c + dz * k, WHO.dot, m); continue; }
-    const f = lim / far, x = c + dx * k * f, y = c + dz * k * f; mg.save(); mg.translate(x, y); mg.rotate(Math.atan2(dx, -dz)); mg.beginPath(); mg.moveTo(0, -18); mg.lineTo(15, 11); mg.lineTo(-15, 11); mg.closePath(); mg.lineJoin = 'round'; mg.strokeStyle = '#fff'; mg.lineWidth = 7; mg.stroke(); mg.fillStyle = m.col; mg.fill(); mg.restore();
-    let tx = clamp(x - dx / d * 62, 46, 290), ty = clamp(y - dz / d * 38, 18, 318); for (let n = 0; n < 8 && used.some(u => Math.abs(u[0] - tx) < 74 && Math.abs(u[1] - ty) < 26); n++) ty += ty < c ? 26 : -26; used.push([tx, ty]); words(mg, farText(d), tx, ty, 26);
+    if (m.car && m.car === me.car) continue; const dx = m.x - me.x, dz = m.z - me.z, d = Math.hypot(dx, dz), f = Math.min((cx - WHO.edge) / (Math.abs(dx) * k || 1e-6), (cy - WHO.edge) / (Math.abs(dz) * k || 1e-6)); if (f >= 1) { whoDot(mg, cx + dx * k, cy + dz * k, WHO.dot, m); continue; }
+    const x = cx + dx * k * f, y = cy + dz * k * f; mg.save(); mg.translate(x, y); mg.rotate(Math.atan2(dx, -dz)); mg.beginPath(); mg.moveTo(0, -18); mg.lineTo(15, 11); mg.lineTo(-15, 11); mg.closePath(); mg.lineJoin = 'round'; mg.strokeStyle = '#fff'; mg.lineWidth = 7; mg.stroke(); mg.fillStyle = m.col; mg.fill(); mg.restore();
+    let tx = clamp(x - dx / d * 62, 46, W - 46), ty = clamp(y - dz / d * 38, 18, H - 18); for (let n = 0; n < 8 && used.some(u => Math.abs(u[0] - tx) < 74 && Math.abs(u[1] - ty) < 26); n++) ty += ty < cy ? 26 : -26; used.push([tx, ty]); words(mg, farText(d), tx, ty, 26);
   }
 };
 const wg = $('whoc').getContext('2d'); $('whoc').width = mapC.width; $('whoc').height = mapC.height;

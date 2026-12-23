@@ -59,7 +59,7 @@ function cityEditor(W) {
     if (ob.ramp) { const r = ob.ramp, s = ob.ramp0; Object.assign(r, { x: t.x, z: t.z, ry: t.ry, c: Math.cos(t.ry), s: Math.sin(t.ry), l: s.l * t.sx, h: s.h * t.sy, w: s.w * t.sz, gone: del }); }
   };
   const same = (a, b) => ['x', 'y', 'z', 'ry', 'sx', 'sy', 'sz'].every(k => Math.abs(a[k] - b[k]) < 5e-4) && !!a.del === !!b.del;
-  const LOCKED = RV.locked || {}, fromSaved = v => ({ x: v.t[0], y: v.t[1], z: v.t[2], ry: v.t[3], sx: v.t[4], sy: v.t[5], sz: v.t[6], del: !!v.del });
+  const LOCKED = Object.fromEntries(Object.entries(RV.locked || {}).filter(([, v]) => !v.unless || !byId.has(v.unless))) /* unless: not needed where the city was built with that object in it, as Firefox does */, fromSaved = v => ({ x: v.t[0], y: v.t[1], z: v.t[2], ry: v.t[3], sx: v.t[4], sy: v.t[5], sz: v.t[6], del: !!v.del });
   const base = ob => LOCKED[ob.id] ? fromSaved(LOCKED[ob.id]) : { ...start(ob), del: !!ob.src }; // its normal place: as locked in (map.js), or as built
   const isChanged = ob => !same(ob.t, base(ob)), moved = ob => ob.src ? !ob.t.del : !same(ob.t, start(ob));
   const roads = () => { // changed things that now stand in a road, for the traffic to steer round

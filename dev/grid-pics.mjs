@@ -1,0 +1,2 @@
+// same views before and after: RVROOT=... node dev/shootrv.mjs gridpics (GRID=name)
+export default async ({ ev, snap, frames }) => { const n = process.env.GRID || 'now'; await ev("riverview.time(13)"); for (const [k, a] of [['air', 'r.X(668),1150,r.Z(510)+30,r.X(668),0,r.Z(510)'], ['centre', 'r.X(606),130,r.Z(500),r.X(606),0,r.Z(420)'], ['old', 'r.X(985),120,r.Z(580),r.X(985),0,r.Z(500)'], ['ware', '-350,150,930,-350,0,775'], ['race', '-800,170,-560,-830,0,-740']]) { await ev(`(()=>{const r=riverview;r.view(${a})})()`); await frames(25); await snap(`grid-${k}-${n}`); } };

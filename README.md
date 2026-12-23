@@ -2,7 +2,7 @@
 
 A 3D city you can walk, drive, fight and explore, alone or with friends.
 
-**Latest: [v1.5.0, The Racing Update](https://github.com/NathLFox/riverview-city/releases/tag/v1.5.0).** Time trials at Mitchell Park Raceway, a second Formula 1 car and 13 new vehicle models.
+**Latest: [v0.1.1](https://github.com/NathLFox/riverview-city/releases/tag/v0.1.1).** Front wheels that steer, better shadows, a bigger small map that zooms out with speed, and new vehicle names. The last big one was [v0.1.0, The Racing Update](https://github.com/NathLFox/riverview-city/releases/tag/v0.1.0).
 
 ![Five sports cars lined up past the start line](docs/racing-update/sports-cars.jpg)
 
