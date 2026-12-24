@@ -1,0 +1,3 @@
+// freezing the time in a shared game: Hosty freezes, moves the slider, then lets it run
+(async () => { const r = riverview, wait = ms => new Promise(f => setTimeout(f, ms)), $ = i => document.getElementById(i), out = {}; r.net.name = 'Hosty'; await r.hostGame(); const t0 = performance.now(); while (!r.mates.length) { if (performance.now() - t0 > 45000) return { err: 'nobody' }; await wait(100); }
+  await wait(3000); $('bstill').click(); out.at = r.hourNow(); await wait(7000); out.stayed = r.hourNow() === out.at; $('time').value = 21; $('time').dispatchEvent(new Event('input')); await wait(4000); $('bstill').click(); await wait(6000); out.runs = r.hourNow() > 21.05; return out; })()

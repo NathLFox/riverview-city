@@ -35,6 +35,8 @@ ipcMain.on('net:send', (_e, id, data) => { const w = socks.get(id); if (w && w.r
 ipcMain.on('net:kick', (_e, id) => socks.get(id)?.close());
 ipcMain.handle('net:addrs', () => addrs());
 ipcMain.handle('net:joinAt', () => JOIN);
+const LAPS = process.env.RV_LAPS || (test ? '' : JOIN.replace('wss:', 'https:') + '/laps'); // where a lap time goes when the player says yes to sending it in; never for an automatic check
+ipcMain.handle('laps:send', async (_e, o) => { if (!LAPS) return 'off'; try { const r = await fetch(LAPS, { method: 'POST', body: JSON.stringify({ ...o, ver: app.getVersion() }), signal: AbortSignal.timeout(9000) }); return r.ok ? 'ok' : (await r.json()).no || 'no'; } catch (_) { return 'offline'; } });
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);

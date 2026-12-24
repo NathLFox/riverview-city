@@ -1,5 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('rvDesk', {
+  sendLap: o => ipcRenderer.invoke('laps:send', o),
   loadEdits: () => ipcRenderer.invoke('edits:load'),
   saveEdit: (id, doc) => ipcRenderer.invoke('edits:save', id, doc)
 });

@@ -2,7 +2,7 @@
 
 A 3D city you can walk, drive, fight and explore, alone or with friends.
 
-**Latest: [v0.1.2](https://github.com/NathLFox/riverview-city/releases/tag/v0.1.2).** A performance patch: smoother driving at high speed. The last big one was [v0.1.0, The Racing Update](https://github.com/NathLFox/riverview-city/releases/tag/v0.1.0).
+**Latest: [v0.1.3](https://github.com/NathLFox/riverview-city/releases/tag/v0.1.3).** Lap times on the raceway scoreboard, fast travel that brings your vehicle, and an options menu. The last big one was [v0.1.0, The Racing Update](https://github.com/NathLFox/riverview-city/releases/tag/v0.1.0).
 
 ![Five sports cars lined up past the start line](docs/racing-update/sports-cars.jpg)
 
@@ -12,7 +12,7 @@ A 3D city you can walk, drive, fight and explore, alone or with friends.
 | `dev/parts/` | The source the game is built from |
 | `dev/` | Tests (`node dev/shootrv.mjs <name>`) |
 | `desktop/` | The Windows app. See its own README |
-| `joincodes/` | The small Cloudflare service behind join codes |
+| `joincodes/` | The small Cloudflare service behind join codes, and the lap times players choose to send in |
 
 ## Building
 ```

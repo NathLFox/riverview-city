@@ -14,7 +14,7 @@ try {
   const tab = await until(async () => (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page'), 10000, 'tab');
   ws = new WebSocket(tab.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
   ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) wait[d.id]?.(d.result ?? d); else if (d.method === 'Runtime.exceptionThrown') { errs++; console.log('EXC', d.params.exceptionDetails.exception?.description?.slice(0, 900)); } else if (d.method === 'Runtime.consoleAPICalled' && d.params.type !== 'log') { const s = d.params.args.map(a => a.value ?? a.description).join(' '); if (!s.includes('are deprecated with r150')) { errs++; console.log(d.params.type, s.slice(0, 2500)); } } };
-  await cmd('Runtime.enable'); await cmd('Page.enable'); if (want.includes('mouse')) await cmd('Page.addScriptToEvaluateOnNewDocument', { source: fs.readFileSync(path.join(import.meta.dirname, 'parts/mockdb.js'), 'utf8') }); const t0 = Date.now(); await cmd('Page.navigate', { url });
+  await cmd('Runtime.enable'); await cmd('Page.enable'); await cmd('Page.addScriptToEvaluateOnNewDocument', { source: "Object.defineProperty(navigator,'getGamepads',{value:()=>[],configurable:true})" }); /* a real controller on this PC would join in with the tests */ if (want.includes('mouse')) await cmd('Page.addScriptToEvaluateOnNewDocument', { source: fs.readFileSync(path.join(import.meta.dirname, 'parts/mockdb.js'), 'utf8') }); const t0 = Date.now(); await cmd('Page.navigate', { url });
   await until(() => ev("!!self.riverview||/not (load|start)/.test(document.getElementById('go')?.textContent||'')"), 60000, 'city'); console.log('built in', Date.now() - t0, 'ms', await ev("document.getElementById('go').textContent"));
   if (!await ev('!!self.riverview')) throw Error('city failed to start');
   await frames(30); if (all || want.includes('0-intro')) await snap('0-intro');
@@ -67,6 +67,12 @@ try {
   if (want.includes('smallmap')) await (await import('./mini-test.mjs')).default({ cmd, ev, snap, frames, sleep });
   if (want.includes('myarrow')) await (await import('./arrow-test.mjs')).default({ ev, snap, frames });
   if (want.includes('mapzoom')) await (await import('./zoom-test.mjs')).default({ ev, snap });
+  if (want.includes('laps')) await (await import('./laps-test.mjs')).default({ cmd, ev, snap, sleep });
+  if (want.includes('sendlap')) await (await import('./sendlap-test.mjs')).default({ cmd, ev, snap, sleep });
+  if (want.includes('travel')) await (await import('./travel-test.mjs')).default({ cmd, ev, snap, sleep });
+  if (want.includes('fov')) await (await import('./fov-test.mjs')).default({ cmd, ev, snap, sleep, until });
+  if (want.includes('options')) await (await import('./opts-test.mjs')).default({ cmd, ev, snap, frames, sleep });
+  if (want.includes('version')) await (await import('./version-test.mjs')).default({ cmd, ev, snap, frames });
   if (want.includes('minisize')) await (await import('./minisize-test.mjs')).default({ ev });
   if (want.includes('pulledpics')) await (await import('./pulled-pics.mjs')).default({ ev, snap, frames });
   if (want.includes('missing')) await (await import('./miss.mjs')).default({ ev });

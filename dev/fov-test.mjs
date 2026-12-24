@@ -1,0 +1,15 @@
+// the field of view sliders: shootrv.mjs fov
+export default async ({ cmd, ev, snap, sleep, until }) => {
+  const set = (k, v) => ev("(()=>{const e=document.getElementById('" + k + "');e.value=" + v + ";e.dispatchEvent(new Event('input'))})()"), fov = () => ev('+riverview.cam.fov.toFixed(1)'), say = async (n, want) => { const f = await fov(); console.log(Math.abs(f - want) < 1.2 ? 'ok ' : 'WRONG', n, f, 'wanted', want); };
+  await ev("document.exitPointerLock?.();document.getElementById('toast').style.display='none';riverview.time(13);riverview.person(false)"); await sleep(1200); await say('starts as before, first', 70);
+  for (const v of [50, 100]) { await set('fov1', v); await sleep(1200); await say('first person ' + v, v); await snap('fov-first-' + v); }
+  await ev('riverview.attack();1'); await sleep(160); await snap('fov-punch-100'); await sleep(1200);
+  await ev('self.steps=[];riverview.person(true);1'); await ev('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))).then(()=>1)'); await say('changing view jumps straight there', 70);
+  for (const v of [50, 100]) { await set('fov3', v); await sleep(1200); await say('third person ' + v, v); await snap('fov-third-' + v); }
+  await set('fov1', 60); await sleep(800); await say('the other slider leaves this view alone', 100);
+  await ev("(()=>{const r=riverview,q=r.LAP[10],V=self.V=r.makeRide(3,'#c3121c',q.x,q.z,Math.atan2(-q.fz,q.fx));r.me.car=V;r.upright(V);self.go=v=>{self.gv=v};self.gv=0;const step=()=>{const L=r.LAP;let i=0,b=1e9;L.forEach((p,j)=>{const d=(p.x-V.p.x)**2+(p.z-V.p.z)**2;if(d<b){b=d;i=j}});const p=L[i];V.ry=Math.atan2(-p.fz,p.fx);V.q.setFromAxisAngle(V.U.clone().set(0,1,0),V.ry);V.p.x=p.x+(V.p.x-p.x)*.5;V.p.z=p.z+(V.p.z-p.z)*.5;V.v.set(p.fx*gv,0,p.fz*gv);self.raf=requestAnimationFrame(step)};step()})()");
+  await sleep(1500); await say('car, parked', 100); await ev('go(70)'); await sleep(2500); await say('car, flat out', 124); await snap('fov-car-third'); await set('fov3', 70); await sleep(2000); await say('car, flat out, as before', 94);
+  await ev('riverview.person(false);1'); await sleep(1500); await say('from the seat, flat out', 84); await ev('go(0)'); await set('fov1', 100); await sleep(2500); await say('from the seat, parked', 100); await snap('fov-seat-100');
+  await ev('cancelAnimationFrame(raf);V.v.set(0,0,0);riverview.getOut(true);riverview.time(22);1'); await sleep(1500); await snap('fov-night-100'); console.log('saved', await ev("JSON.stringify([localStorage.getItem('rv-fov1'),localStorage.getItem('rv-fov3')])"));
+  await set('fov3', 85); await ev('self.old=1'); await cmd('Page.reload'); await until(async () => { try { return await ev('!self.old&&!!self.riverview&&!document.getElementById("go").disabled'); } catch { } }, 60000, 'reload'); await ev('riverview.start();1'); await sleep(1500); await say('next launch, first', 100); await ev('riverview.person(true);1'); await sleep(900); await say('next launch, third', 85); console.log('sliders', await ev('JSON.stringify([fov1.value,fov1p.textContent,fov3.value,fov3p.textContent])'));
+};

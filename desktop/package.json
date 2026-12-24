@@ -1,12 +1,13 @@
 {
   "name": "riverview-city",
   "productName": "Riverview City 1996",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Riverview City 1996, a walkable 3D city",
   "author": "Posh Monkey Studios",
   "main": "main.js",
   "private": true,
   "scripts": {
+    "laps": "electron laps.cjs",
     "pack": "node build.mjs",
     "start": "node build.mjs && electron .",
     "dist": "node build.mjs && electron-builder --win portable dir"

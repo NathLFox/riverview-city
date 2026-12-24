@@ -46,7 +46,7 @@ const snapFor = p => { // everything near this guest
   for (const V of [...loose, ...left]) { if (!by(V.x, V.z)) continue; Vs.push([uidOf(V), V.k, colOf(V), ...poseOf(V), Math.round(V.hp)]); Dv.push(V); }
   if (me.car && !me.pas) Dv.push(me.car); for (const o of mates) if (o.car && !o.pas) Dv.push(o.car);
   const pl = [{ id: 'host', name: net.name || 'Host', col: net.col, s: stateOf(me, true) }]; for (const o of mates) if (o !== m) pl.push({ id: o.id, name: o.name, col: o.col, s: o.puppet ? o.s : stateOf(o) });
-  return { t: q2(T0), h: q3(hour), tr: trains.map(t => q2(t.s)), P, G: Gr, F, H, C: Cr, V: Vs, D: giveDents(Dv, p.dn), pl, ev: p.ev.splice(0) };
+  return { t: q2(T0), h: q3(hour), hs: timeHeld || ed.on ? 1 : 0, tr: trains.map(t => q2(t.s)), P, G: Gr, F, H, C: Cr, V: Vs, D: giveDents(Dv, p.dn), pl, ev: p.ev.splice(0) };
 };
 const hostMsg = async (id, raw) => {
   const p = net.peers.get(id); if (!p) return; let o; try { o = JSON.parse(raw); } catch (_) { return; } p.last = clock();
@@ -55,13 +55,13 @@ const hostMsg = async (id, raw) => {
     const used = new Set([net.col, ...mates.map(m => m.col)]), col = NETW.cols.find(c => !used.has(c)) || NETW.cols[id % NETW.cols.length], name = String(o.hello.name || '').slice(0, 20) || 'Player ' + (peersOn().length + 2);
     p.m = join({ id: 'p' + id, name, col, puppet: true, x: me.x + 2, z: me.z, y: me.y }); p.ev = []; p.dn = new Map(); if (o.s) mateFrom(p.m, o.s);
     const edits = self.rvEdits ? await self.rvEdits.all() : null;
-    sendTo(p, { welcome: { you: 'p' + id, col, host: net.name || 'Host', t: q2(T0), h: q3(hour), at: [q2(me.x), q2(me.z), q2(me.y)], gone: parked.map((v, i) => v.gone ? i : -1).filter(i => i >= 0), edits } });
-    say(name + ' has joined your game'); tellAll({ say: name + ' has joined' }, p); netUI(); return;
+    sendTo(p, { welcome: { you: 'p' + id, col, host: net.name || 'Host', t: q2(T0), h: q3(hour), at: [q2(me.x), q2(me.z), q2(me.y)], gone: parked.map((v, i) => v.gone ? i : -1).filter(i => i >= 0), edits, laps: lapsAll() } });
+    { const laps = takeLaps(o.hello.laps); if (laps) tellAll({ laps }, p); } say(name + ' has joined your game'); tellAll({ say: name + ' has joined' }, p); netUI(); return;
   }
   if (!p.m) return; const m = p.m; takeDents(o.D, p.dn);
-  if (o.s) mateFrom(m, o.s);
+  if (o.s) { const c = o.s.c, was = m.s?.c; mateFrom(m, o.s); if (c && was && Math.hypot(c.p[0] - was.p[0], c.p[2] - was.p[2]) > 60) makeRoom(c.p[0], c.p[2], KIND[c.k].len); } // they fast travelled in a vehicle: clear the traffic out of where they landed
   for (const e of o.ev || []) {
-    fromGuest(m, e); if (e.woke !== undefined) takeWoke(e.woke, p); if (e.ram) takeRam(e.ram, m);
+    if (e.laps) { const laps = takeLaps(e.laps, true); if (laps) tellAll({ laps }, p); } fromGuest(m, e); if (e.woke !== undefined) takeWoke(e.woke, p); if (e.ram) takeRam(e.ram, m);
     if (e.bump !== undefined) { const c = cars[e.bump], V = m.car; if (c && V) { if (e.into > 2.6) knock(c, V); else c.v = 0; } } // their car ran into the traffic
     if (e.jack !== undefined) { const c = cars[e.jack]; if (c) { eject(c, c.e, c.d, c.s, { mine: true, jack: true, who: m }); relocate(c); } } // they took a car from the traffic: its driver gets out
     if (e.took !== undefined) { const V = parked[e.took]; if (V && !V.gone) { V.gone = true; unsolid(V.b); vanish(V); tellAll({ gone: e.took }, p); } }
@@ -85,7 +85,7 @@ const joinGame = addr => {
   if (net.role) return; addr = String(addr || '').trim(); if (!addr) return; const code = codeOf(addr), url = 'ws://' + (/^\[.*\]:\d+$|^[^:\[\]]+:\d+$/.test(addr) ? addr : (addr.includes(':') && !addr.startsWith('[') ? '[' + addr + ']' : addr) + ':' + NETW.port);
   let ws; try { ws = code ? farJoin(code) : new WebSocket(url); } catch (_) { net.status = 'That doesn\'t look like an address'; netUI(); return; }
   net.role = 'joining'; net.ws = ws; net.status = code ? 'Looking for the game…' : 'Connecting to ' + addr + '…'; NETW.delay = code ? FAR.smooth : .12; netUI(); const give = setTimeout(() => { if (net.role === 'joining') { if (code && !ws.why) ws.why = ws.found ? FARNO : 'No answer from the join code service. Try again in a moment'; ws.close(); if (!code) net.status = 'No game found at ' + addr + '. Check the address, and that the host has pressed Host.'; } }, code ? FAR.wait * 1000 : 6000);
-  ws.onopen = () => ws.send(JSON.stringify({ hello: { name: net.name, ver: NETW.ver }, s: stateOf(me, true) }));
+  ws.onopen = () => ws.send(JSON.stringify({ hello: { name: net.name, ver: NETW.ver, laps: lapsAll() }, s: stateOf(me, true) }));
   ws.onmessage = e => { let o; try { o = JSON.parse(e.data); } catch (_) { return; } if (o.no) { net.status = o.no; netUI(); return; } if (o.welcome) { clearTimeout(give); welcome(o.welcome); return; } if (net.guest) snapshot(o); };
   ws.onclose = () => { clearTimeout(give); if (net.guest) backHome('You\'ve lost the connection to ' + net.hostName + '\'s game'); else if (net.role === 'joining') { net.role = null; net.ws = null; if (code) { if (!/different version/.test(net.status)) net.status = ws.why || 'Couldn\'t connect'; } else if (!/^No game|different version/.test(net.status)) net.status = 'Couldn\'t connect to ' + addr; netUI(); } };
   ws.onerror = () => { };
@@ -96,13 +96,14 @@ const welcome = w => { // you're in: their world replaces yours
   for (const V of [...loose, ...left]) { if (V.b) unsolid(V.b); scrap(V); } loose.length = left.length = 0; for (const m of [...mates]) leave(m); dentBook.clear(); net.dn = new Map();
   for (const p of peds) Object.assign(p, { rag: null, mood: null, mull: null, low: 0, br: null, foe: false, foeO: false, hurt: null, vs: null, mem: null, mems: null, _f: null, _h: null, _nb: null, _rb: null, _nbAt: 0, _rbAt: 0 }); for (const c of cars) { c._nb = null; c._nbAt = 0; }
   for (const i of w.gone || []) { const V = parked[i]; if (V && !V.gone) { V.gone = true; unsolid(V.b); vanish(V); } }
+  takeLaps(w.laps);
   T0 = w.t; hour = w.h; if (w.edits && self.rvEdits) self.rvEdits.show(w.edits); $('bed').hidden = true; if (ed.on) ed.close?.();
   if (w.at) { me.x = w.at[0] + 1.8; me.z = w.at[1] + 1.2; me.y = w.at[2]; me.vx = me.vz = me.vy = 0; me.cy = me.y + 1.68; } // you arrive next to the host
   say('You\'ve joined ' + w.host + '\'s game'); netUI();
 };
 const snapshot = o => { // what the host says is going on round you
   if (o.now) { for (const e of o.now) fromHost(e); return; }
-  const now = clock(), st = net.stat ||= { n: 0, gaps: [] }; if (st.at) { st.gaps.push(now - st.at); if (st.gaps.length > 300) st.gaps.shift(); } st.at = now; st.n++; net.lastAt = now; if (Math.abs(o.t - T0) > 2) T0 = o.t; else T0 += (o.t - T0) * .1; if (Math.abs(o.h - hour) > .05 && Math.abs(o.h - hour) < 23.9) hour = o.h;
+  const now = clock(), st = net.stat ||= { n: 0, gaps: [] }; if (st.at) { st.gaps.push(now - st.at); if (st.gaps.length > 300) st.gaps.shift(); } st.at = now; st.n++; net.lastAt = now; if (Math.abs(o.t - T0) > 2) T0 = o.t; else T0 += (o.t - T0) * .1; if (!!o.hs !== !!net.still) { net.still = !!o.hs; optTime(); } if (net.still || Math.abs(o.h - hour) > .05 && Math.abs(o.h - hour) < 23.9) hour = o.h;
   (o.tr || []).forEach((s, i) => { const t = trains[i]; if (t && Math.abs(t.s - s) > 1.5) t.s = s; });
   for (const a of o.P) { const p = peds[a[0]]; if (!p) continue; netTrack(p, [a[1], a[2], a[3], a[4]]); p.low = a[5]; p._rbAt = 0; p._f = p._h = null; }
   for (const a of o.F || []) if (peds[a[0]]) peds[a[0]]._f = a; for (const a of o.H || []) if (peds[a[0]]) peds[a[0]]._h = a;
@@ -112,7 +113,7 @@ const snapshot = o => { // what the host says is going on round you
   for (const a of o.V) { if (me.car && !me.pas && me.car.uid === a[0]) continue; const tw = twinOf(a[0]); if (tw) { tw.twin = true; tw.hp = a[13]; netTrack(tw, a.slice(3, 13), '_vb'); continue; } let V = netV.get(a[0]); if (!V) { V = makeRide(a[1], a[2], a[3], a[5], 0); V.col = a[2]; V.uid = V.net = a[0]; V.lights.forEach(l => l.visible = false); V.glow.visible = false; if (V.dash) V.dash.visible = false; netV.set(a[0], V); } V.hp = a[13]; netTrack(V, a.slice(3, 13), '_vb'); }
   const here = new Set(); for (const q of o.pl) { here.add(q.id); let m = mates.find(x => x.id === q.id); if (!m) m = join({ id: q.id, name: q.name, col: q.col, puppet: true, x: q.s.x, z: q.s.z, y: q.s.y }); mateFrom(m, q.s); }
   for (const m of [...mates]) if (!here.has(m.id)) leave(m);
-  for (const e of o.ev || []) { if (e.ram) takeRam(e.ram); if (e.say) say(e.say); if (e.gone !== undefined) { const V = parked[e.gone]; if (V && !V.gone) { V.gone = true; unsolid(V.b); vanish(V); } } if (e.edits && self.rvEdits) self.rvEdits.show(e.edits); }
+  for (const e of o.ev || []) { if (e.ram) takeRam(e.ram); if (e.say) say(e.say); if (e.laps) takeLaps(e.laps, true); if (e.gone !== undefined) { const V = parked[e.gone]; if (V && !V.gone) { V.gone = true; unsolid(V.b); vanish(V); } } if (e.edits && self.rvEdits) self.rvEdits.show(e.edits); }
 };
 const leaveGame = () => { if (!net.guest && net.role !== 'joining') return; const ws = net.ws; backHome('You\'ve left ' + (net.hostName || 'the') + '\'s game'); try { ws?.close(); } catch (_) { } };
 const backHome = msg => { // back to your own city, where you are

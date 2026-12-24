@@ -1,0 +1,9 @@
+// Lap times players have sent in. node joincodes/laps.mjs            lists them, numbered
+//   add 1 3   puts numbers 1 and 3 into the game (dev/parts/laps.json) and takes them off the list      drop 2   throws number 2 away      hello   sends a test message to Discord
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+const at = process.env.RV_LAPS || 'https://riverview-join.nathlfox.workers.dev/laps', key = process.env.LAPS_KEY || fs.readFileSync(path.join(os.homedir(), '.riverview', 'laps-key.txt'), 'utf8').trim(), file = process.env.RV_LAPSFILE || new URL('../dev/parts/laps.json', import.meta.url);
+const ask = async (method, q = '', body) => { const r = await fetch(at + q, { method, headers: { Authorization: 'Bearer ' + key }, body }); if (!r.ok) throw Error(r.status + ' ' + await r.text()); return r.json(); }, [what, ...n] = process.argv.slice(2);
+if (what === 'hello') { console.log(await ask('POST', '', '{"hello":1}')); process.exit(); }
+const { laps } = await ask('GET'), game = JSON.parse(fs.readFileSync(file, 'utf8')), gone = l => ask('DELETE', '?id=' + l.id + '&k=' + l.k);
+if (what === 'add' || what === 'drop') for (const i of n) { const l = laps[i - 1]; if (!l) { console.log('no number ' + i); continue; } if (what === 'add') { const e = (game.others ||= {})[l.id] ||= { laps: {} }; e.n = l.n; e.laps[l.k] = Math.min(l.t, e.laps[l.k] ?? Infinity); fs.writeFileSync(file, JSON.stringify(game, null, 1) + '\n'); } await gone(l); console.log(what === 'add' ? 'added' : 'dropped', l.n, l.car, l.time); }
+else { laps.forEach((l, i) => console.log(i + 1 + '.', l.car, l.time, l.n, '| the board has', game.laps[l.k] ?? 'nothing', '|', l.ver, new Date(l.at).toISOString().slice(0, 16), '| splits', l.s.join(' '))); if (!laps.length) console.log('nothing sent in'); }
