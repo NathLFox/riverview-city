@@ -221,8 +221,8 @@ fix('if (frames % 6 === 0) { mini();', 'if (!blind) mini(dt); if (frames % 6 ===
   put('<dt>Click</dt><dd>Punch', '<dt>Raceway</dt><dd>Stop behind the start line for a time trial</dd><dt>Click</dt><dd>Punch');
   put('width:168px;height:168px;padding:0', 'width:300px;height:200px;padding:0'); put('width="336" height="336"', 'width="600" height="400"'); put('#jump,#bpunch,#block{position:fixed;right:24px;bottom:204px', '#jump,#bpunch,#block{position:fixed;right:24px;bottom:236px'); put('#block{bottom:286px', '#block{bottom:318px');
   put('@media(prefers-reduced-motion:reduce)', '@media(min-width:641px) and (max-width:1000px){#mini{width:210px;height:140px}#jump,#bpunch{bottom:176px}#block{bottom:258px}}\n@media(prefers-reduced-motion:reduce)');
-  // the version number, small in the bottom left corner: it comes from desktop/package.json, so change it there and run this again
-  put('<div id="fade"></div>', '<div id="version" aria-hidden="true">v' + JSON.parse(fs.readFileSync('desktop/package.json', 'utf8')).version + '</div>\n<div id="fade"></div>');
+  // the version number, small in the bottom left corner: it comes from desktop/package.json (build.buildVersion if there is one, for four-part numbers like 0.1.5.1, otherwise version), so change it there and run this again
+  put('<div id="fade"></div>', '<div id="version" aria-hidden="true">v' + (p => p.build?.buildVersion || p.version)(JSON.parse(fs.readFileSync('desktop/package.json', 'utf8'))) + '</div>\n<div id="fade"></div>');
   put('#dot{position:fixed', '#version{position:fixed;left:14px;bottom:2px;font:600 11px/12px Barlow,Arial;color:#fff;opacity:.75;text-shadow:0 0 2px #000,0 0 3px #000;pointer-events:none;user-select:none}\n#dot{position:fixed');
   fs.writeFileSync('index.html', h); }
 // fast travel brings the vehicle you're driving (travel.js)

@@ -2397,7 +2397,7 @@ const share = dt => {
 // ---------- playing together over your home network: one game hosts and runs the world, the others join it ----------
 // The host's game runs everything: people, traffic, wrecks, the clock. A few times a second it tells each guest what is going on near them.
 // Each game moves its own player (so walking and driving feel instant) and tells the others where it is. Needs the desktop app (self.rvNet).
-const NETW = { port: 47896, rate: 15, send: 20, far: 230, delay: .12, lost: 6, ver: 'de93f7c61c08', cols: [JK, '#2f6fd0', '#2e9a4a', '#e0a21a', '#8a3fc4', '#e06a1a', '#19a0a8', '#d0408a'] }; // port; snapshots and player updates a second; metres of world each guest is told about; seconds of smoothing; seconds of silence before giving up on someone
+const NETW = { port: 47896, rate: 15, send: 20, far: 230, delay: .12, lost: 6, ver: '2c917bbf6379', cols: [JK, '#2f6fd0', '#2e9a4a', '#e0a21a', '#8a3fc4', '#e06a1a', '#19a0a8', '#d0408a'] }; // port; snapshots and player updates a second; metres of world each guest is told about; seconds of smoothing; seconds of silence before giving up on someone
 const netV = new Map(); // on a guest: the host's wrecks and left-behind vehicles, by id
 const net = { role: null, guest: false, host: false, name: (() => { try { return localStorage.getItem('rv-name') || ''; } catch (_) { return ''; } })(), col: NETW.cols[0], ws: null, peers: new Map(), nid: 1, sendT: 0, out: [], hostName: '', status: '' };
 const clock = () => performance.now() / 1000, q2 = v => Math.round(v * 100) / 100, q3 = v => Math.round(v * 1000) / 1000;
@@ -3229,7 +3229,7 @@ const LAPB = { rows: 5, out: 2.1, back: 1.2, near: 2.6, order: [7, 3, 4, 5, 6, 8
 const lapV = { on: false, u: 0, k: null, arc: 0, lock: false, to: new V3(), q: new T.Quaternion(), p: new V3() }; // u: how far over the camera is
 const lapMe = (() => { let i = ''; try { i = localStorage.getItem('rv-id') || ''; } catch (_) { } if (!/^[a-z0-9]{6,20}$/.test(i)) { i = Math.random().toString(36).slice(2, 12).padEnd(6, '0'); try { localStorage.setItem('rv-id', i); } catch (_) { } } return i; })(); // tells your times from other people's, whatever anyone is called
 const lapOf = (() => { try { return JSON.parse(localStorage.getItem('rv-board')) || {}; } catch (_) { return {}; } })(); // other people's best laps: kind of vehicle, then player, then { n: name, t: seconds }. Your own are in TT.best
-const lapPro = {"id":"pjoz4nzpi6","name":"Nate","laps":{"1":53.346,"2":66.495,"6":35.47,"9":25.155},"others":{"s2hkmso0or":{"laps":{"0":45.316,"1":51.217,"2":64.665,"3":35.15,"4":35.123,"5":35.917,"6":33.13,"7":30.237,"8":21.75,"9":21.789,"10":45.259,"11":45.23,"12":45.351,"13":51.05},"n":"Mitchy"}}}; // the times that come with the game: laps.json, filled in by npm run laps in desktop
+const lapPro = {"id":"pjoz4nzpi6","name":"Nate","laps":{"1":53.346,"2":66.495,"6":35.47,"9":25.155},"others":{"s2hkmso0or":{"laps":{"0":45.316,"1":51.217,"2":64.665,"3":35.15,"4":35.123,"5":35.917,"6":33.13,"7":29.959,"8":21.75,"9":21.789,"10":45.259,"11":45.23,"12":45.351,"13":51.05},"n":"Mitchy"}}}; // the times that come with the game: laps.json, filled in by npm run laps in desktop
 const myLap = k => TT.best[k] ? { [lapMe]: { n: net.name || 'Player', t: TT.best[k].t } } : {};
 const lapsAll = () => Object.fromEntries(SPEC.map((_, k) => [k, { ...lapOf[k], ...myLap(k) }]).filter(([, o]) => Object.keys(o).length));
 const takeLaps = (o, live) => { // someone else's times; gives back whatever was news
@@ -3289,7 +3289,7 @@ const askOpen = k => { const best = proOf(k).sort((a, b) => a[2] - b[2])[0]; ask
 const askClose = () => { clearTimeout(asking.end); if ($('lapask').hidden) return; if ($('lapask').contains(document.activeElement)) document.activeElement.blur(); $('lapask').hidden = true; asking.k = null; };
 const askSend = async () => {
   const k = asking.k, b = TT.best[k], name = $('askn').value.trim().slice(0, 20), m = s => { $('askm').textContent = s; }; if (k === null || asking.busy || !b) return; if (!name) { document.exitPointerLock?.(); $('askn').focus(); return m('Type your name first'); }
-  if (name !== net.name) { net.name = name; if ($('netname')) $('netname').value = name; try { localStorage.setItem('rv-name', name); } catch (_) { } } asking.busy = true; m('Sending\u2026'); let r; try { r = await rvDesk.sendLap({ id: lapMe, name, k, t: b.t, s: b.s, first: !proOf(k).length }); } catch (_) { r = 'no'; } asking.busy = false;
+  if (name !== net.name) { net.name = name; if ($('netname')) $('netname').value = name; try { localStorage.setItem('rv-name', name); } catch (_) { } } asking.busy = true; m('Sending\u2026'); let r; try { r = await rvDesk.sendLap({ id: lapMe, name, k, t: b.t, s: b.s, first: !proOf(k).length, ver: $('version').textContent.slice(1) }); } catch (_) { r = 'no'; } asking.busy = false;
   if (r === 'ok') { lapSent[k] = b.t; try { localStorage.setItem('rv-sent', JSON.stringify(lapSent)); } catch (_) { } say('Lap time sent. Nice driving!'); if (asking.k === k) askClose(); if (lapV.on) lapDraw(); } else m(r === 'offline' ? 'Couldn\u2019t reach the internet. You can try again from race control' : r === 'slow down' ? 'Too many just now. Try again later from race control' : 'That didn\u2019t work. You can try again from race control');
 };
 const lapCan = k => { const b = TT.best[k], p = proOf(k); return !!(self.rvDesk?.sendLap && b?.s?.length === TRIAL.n && lapPro.id !== lapMe && p.every(e => b.t < e[2]) && !(lapSent[k] <= b.t)); };
@@ -3302,14 +3302,14 @@ addEventListener('keydown', e => { if (!lapV.on || e.ctrlKey || e.metaKey || e.a
 for (const n of ['pointerdown', 'mousedown', 'wheel']) addEventListener(n, e => { if (lapV.on && e.target === $('view')) e.stopImmediatePropagation(); }, { capture: true, passive: true }); // no punching or grabbing the mouse meanwhile
 
 // ---------- start the lap again: hold T (or RB, or the button) and you and your car are back on the grid, mended, with the clock at nothing ----------
-const REGRID = { hold: .4, spots: [2, 3, 1, 4, 0], near: 30, far: 150 }; // seconds to hold it, so a slip doesn't cost you a lap; P3, then the next ones if somebody is standing in it; how close to the track counts, and how far from it if you've been driving here
+const REGRID = { hold: .4, spots: [2, 3, 1, 4, 0], over: 5, walk: 30 }; // seconds to hold it, so a slip doesn't cost you a lap; P3, then the next ones if somebody is standing in it; how far over the barrier a car can be thrown and still come back; how far from it you can be on foot
 const regrid = { key: false, pad: false, t: 0, V: null, ok: null, look: 0 }; // V: the car you were last driving on the track
 const gridAt = (k, V) => { const q = lapAt(-4 - k * 4), o = k % 2 ? -2.3 : 2.3, u = -V.len / 2 - .35; return [q.x + q.fx * u + q.fz * o, q.z + q.fz * u - q.fx * o, q.fx, q.fz]; }; // nose just behind the painted line
-const offTrack = V => { let b = 1e9; for (let i = 0; i < LN; i += 3) b = Math.min(b, Math.hypot(LAP[i].x - V.x, LAP[i].z - V.z)); return b; };
+const onTrack = (V, over) => LAP.some(q => { const [a, l] = offLine(q, V.x, V.z); return Math.abs(a) < 2.5 && l < q.ol + over && l > -q.or - over; }); // between the barriers, wherever on the lap that is
 const regridCar = () => { // which car would come back with you, if any
-  if (!me.on || ed.on || fade || me.pas || me.fly || lapV.on || !$('map').hidden) return null; const near = V => V && (offTrack(V) < REGRID.near || V === regrid.V && offTrack(V) < REGRID.far) ? V : null;
-  if (me.car) return TT.on === 'run' || TT.on === 'ready' ? me.car : near(me.car);
-  const W = regrid.V; if (!W) return null; const V = left.includes(W) || loose.includes(W) ? W : netV.get(uidOf(W)); return V && !mates.some(m => m.car && (m.car === V || uidOf(m.car) === uidOf(V))) && Math.hypot(V.x - me.x, V.z - me.z) < REGRID.far && offTrack(V) < REGRID.far ? V : null; // thrown out, or got out to look at the damage
+  if (!me.on || ed.on || fade || me.pas || me.fly || lapV.on || !$('map').hidden) return null; 
+  if (me.car) return onTrack(me.car, me.car === regrid.V ? REGRID.over : 0) ? me.car : null;
+  const W = regrid.V; if (!W) return null; const V = left.includes(W) || loose.includes(W) ? W : netV.get(uidOf(W)); return V && !mates.some(m => m.car && (m.car === V || uidOf(m.car) === uidOf(V))) && Math.hypot(V.x - me.x, V.z - me.z) < REGRID.walk && onTrack(V, REGRID.over) ? V : null; // thrown out, or got out to look at the damage
 };
 const regridGo = () => {
   const V = regridCar(); if (!V) return false; if (me.act) endAct(); ragEnd(); fightOff();

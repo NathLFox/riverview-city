@@ -1,12 +1,12 @@
 // ---------- start the lap again: hold T (or RB, or the button) and you and your car are back on the grid, mended, with the clock at nothing ----------
-const REGRID = { hold: .4, spots: [2, 3, 1, 4, 0], near: 30, far: 150 }; // seconds to hold it, so a slip doesn't cost you a lap; P3, then the next ones if somebody is standing in it; how close to the track counts, and how far from it if you've been driving here
+const REGRID = { hold: .4, spots: [2, 3, 1, 4, 0], over: 5, walk: 30 }; // seconds to hold it, so a slip doesn't cost you a lap; P3, then the next ones if somebody is standing in it; how far over the barrier a car can be thrown and still come back; how far from it you can be on foot
 const regrid = { key: false, pad: false, t: 0, V: null, ok: null, look: 0 }; // V: the car you were last driving on the track
 const gridAt = (k, V) => { const q = lapAt(-4 - k * 4), o = k % 2 ? -2.3 : 2.3, u = -V.len / 2 - .35; return [q.x + q.fx * u + q.fz * o, q.z + q.fz * u - q.fx * o, q.fx, q.fz]; }; // nose just behind the painted line
-const offTrack = V => { let b = 1e9; for (let i = 0; i < LN; i += 3) b = Math.min(b, Math.hypot(LAP[i].x - V.x, LAP[i].z - V.z)); return b; };
+const onTrack = (V, over) => LAP.some(q => { const [a, l] = offLine(q, V.x, V.z); return Math.abs(a) < 2.5 && l < q.ol + over && l > -q.or - over; }); // between the barriers, wherever on the lap that is
 const regridCar = () => { // which car would come back with you, if any
-  if (!me.on || ed.on || fade || me.pas || me.fly || lapV.on || !$('map').hidden) return null; const near = V => V && (offTrack(V) < REGRID.near || V === regrid.V && offTrack(V) < REGRID.far) ? V : null;
-  if (me.car) return TT.on === 'run' || TT.on === 'ready' ? me.car : near(me.car);
-  const W = regrid.V; if (!W) return null; const V = left.includes(W) || loose.includes(W) ? W : netV.get(uidOf(W)); return V && !mates.some(m => m.car && (m.car === V || uidOf(m.car) === uidOf(V))) && Math.hypot(V.x - me.x, V.z - me.z) < REGRID.far && offTrack(V) < REGRID.far ? V : null; // thrown out, or got out to look at the damage
+  if (!me.on || ed.on || fade || me.pas || me.fly || lapV.on || !$('map').hidden) return null; 
+  if (me.car) return onTrack(me.car, me.car === regrid.V ? REGRID.over : 0) ? me.car : null;
+  const W = regrid.V; if (!W) return null; const V = left.includes(W) || loose.includes(W) ? W : netV.get(uidOf(W)); return V && !mates.some(m => m.car && (m.car === V || uidOf(m.car) === uidOf(V))) && Math.hypot(V.x - me.x, V.z - me.z) < REGRID.walk && onTrack(V, REGRID.over) ? V : null; // thrown out, or got out to look at the damage
 };
 const regridGo = () => {
   const V = regridCar(); if (!V) return false; if (me.act) endAct(); ragEnd(); fightOff();
