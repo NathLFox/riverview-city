@@ -4,11 +4,11 @@ const pad = { on: false, i: -1, was: [], menu: null, nav: 0, shake: 0, ps: false
 const PADN = [['A', '✕'], ['B', '○'], ['X', '□'], ['Y', '△'], ['LB', 'L1'], ['RB', 'R1'], ['LT', 'L2'], ['RT', 'R2'], ['View', 'Create'], ['Menu', 'Options']], padName = i => PADN[i][pad.ps ? 1 : 0];
 const padStick = (x, y, curve) => { const m = Math.hypot(x, y); if (m < PAD.dead) return [0, 0]; const k = Math.pow(Math.min(1, (m - PAD.dead) / (.96 - PAD.dead)), curve) / m; return [x * k, y * k]; };
 const padHelp = () => { // the title screen shows the controls for whatever you're holding
-  const d = $('keys'); pad.keysWere ??= d.innerHTML; const N = padName, rows = [['Left stick', 'Walk, push right over to run'], ['Right stick', 'Look around'], [N(0), 'Jump (dodge in a fight)'], [N(3), 'Steal a car, get out, use the lift'], ['In a car', `${N(7)} go, ${N(6)} brake, ${N(0)} handbrake, ${N(1)} horn, ${N(4)} repair`], [N(7), 'Punch, three in a row for a combo'], [N(6), 'Hold to lock on to someone'], [N(2), 'Third person'], [N(9), 'Map, with quick travel'], ['D-pad', 'Up and down for volume, left to fly, right for options']];
+  const d = $('keys'); pad.keysWere ??= d.innerHTML; const N = padName, rows = [['Left stick', 'Walk, push right over to run'], ['Right stick', 'Look around'], [N(0), 'Jump (dodge in a fight)'], [N(3), 'Steal a car, get out, use the lift'], ['In a car', `${N(7)} go, ${N(6)} brake, ${N(0)} handbrake, ${N(1)} horn, ${N(4)} repair, hold ${N(5)} to restart a lap`], [N(7), 'Punch, three in a row for a combo'], [N(6), 'Hold to lock on to someone'], [N(2), 'Third person'], [N(9), 'Map, with quick travel'], ['D-pad', 'Up and down for volume, left to fly, right for options']];
   d.innerHTML = pad.on ? rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('') : pad.keysWere;
 };
 const padMode = v => { if (pad.on === v) return; pad.on = v; document.body.classList.toggle('pad', v); if (!v) padRest(); padHelp(); hintWas = null; };
-const padRest = () => { // let go of everything
+const padRest = () => { regrid.pad = false; // let go of everything
   stick.x = stick.y = 0; for (const k of ['Space', 'KeyC']) if (pad['k' + k]) { keys[k] = false; pad['k' + k] = false; } if (lk.on === 'pad') lockHold(null); padPick(null);
 };
 const padKey = (k, v) => { if (v) { keys[k] = true; pad['k' + k] = true; } else if (pad['k' + k]) { keys[k] = false; pad['k' + k] = false; } };
@@ -45,7 +45,7 @@ const padTick = dt => {
   if (me.car || me.act) { if (lk.on === 'pad') lockHold(null); padKey('KeyC', false); padKey('Space', !!driving && now[0]); if (hit(1) && me.car) honk(0); if (hit(4) && driving) repair(); }
   else if (me.fly) { padKey('Space', now[0] || now[7]); padKey('KeyC', now[1] || now[6]); }
   else { padKey('Space', false); padKey('KeyC', false); if (hit(0) || hit(1)) hop(); if (hit(7) || hit(5)) attack(); if (now[6] && lk.on !== 'pad' && !lk.on && hit(6)) lockHold('pad'); else if (!now[6] && lk.on === 'pad') lockHold(null); }
-  if (hit(3)) doUse(); if (hit(2)) person(); if (hit(9)) map(true); if (hit(8)) $('bnet')?.click(); if (hit(12)) louder(.1); if (hit(13)) louder(-.1); if (hit(14)) fly(); if (hit(15)) options(true);
+  regrid.pad = now[5] && !!regrid.ok; if (hit(3)) doUse(); if (hit(2)) person(); if (hit(9)) map(true); if (hit(8)) $('bnet')?.click(); if (hit(12)) louder(.1); if (hit(13)) louder(-.1); if (hit(14)) fly(); if (hit(15)) options(true);
   const k = me.shake || 0; if (k > pad.shake + .008) buzz(g, clamp(k * 2.4, .12, 1), 90 + k * 500); pad.shake = k; if (me.rag && !pad.rag) buzz(g, .8, 260); pad.rag = !!me.rag;
   pad.was = now;
 };

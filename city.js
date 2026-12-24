@@ -2397,7 +2397,7 @@ const share = dt => {
 // ---------- playing together over your home network: one game hosts and runs the world, the others join it ----------
 // The host's game runs everything: people, traffic, wrecks, the clock. A few times a second it tells each guest what is going on near them.
 // Each game moves its own player (so walking and driving feel instant) and tells the others where it is. Needs the desktop app (self.rvNet).
-const NETW = { port: 47896, rate: 15, send: 20, far: 230, delay: .12, lost: 6, ver: '3c455b6300a1', cols: [JK, '#2f6fd0', '#2e9a4a', '#e0a21a', '#8a3fc4', '#e06a1a', '#19a0a8', '#d0408a'] }; // port; snapshots and player updates a second; metres of world each guest is told about; seconds of smoothing; seconds of silence before giving up on someone
+const NETW = { port: 47896, rate: 15, send: 20, far: 230, delay: .12, lost: 6, ver: 'de93f7c61c08', cols: [JK, '#2f6fd0', '#2e9a4a', '#e0a21a', '#8a3fc4', '#e06a1a', '#19a0a8', '#d0408a'] }; // port; snapshots and player updates a second; metres of world each guest is told about; seconds of smoothing; seconds of silence before giving up on someone
 const netV = new Map(); // on a guest: the host's wrecks and left-behind vehicles, by id
 const net = { role: null, guest: false, host: false, name: (() => { try { return localStorage.getItem('rv-name') || ''; } catch (_) { return ''; } })(), col: NETW.cols[0], ws: null, peers: new Map(), nid: 1, sendT: 0, out: [], hostName: '', status: '' };
 const clock = () => performance.now() / 1000, q2 = v => Math.round(v * 100) / 100, q3 = v => Math.round(v * 1000) / 1000;
@@ -2882,11 +2882,11 @@ const pad = { on: false, i: -1, was: [], menu: null, nav: 0, shake: 0, ps: false
 const PADN = [['A', '✕'], ['B', '○'], ['X', '□'], ['Y', '△'], ['LB', 'L1'], ['RB', 'R1'], ['LT', 'L2'], ['RT', 'R2'], ['View', 'Create'], ['Menu', 'Options']], padName = i => PADN[i][pad.ps ? 1 : 0];
 const padStick = (x, y, curve) => { const m = Math.hypot(x, y); if (m < PAD.dead) return [0, 0]; const k = Math.pow(Math.min(1, (m - PAD.dead) / (.96 - PAD.dead)), curve) / m; return [x * k, y * k]; };
 const padHelp = () => { // the title screen shows the controls for whatever you're holding
-  const d = $('keys'); pad.keysWere ??= d.innerHTML; const N = padName, rows = [['Left stick', 'Walk, push right over to run'], ['Right stick', 'Look around'], [N(0), 'Jump (dodge in a fight)'], [N(3), 'Steal a car, get out, use the lift'], ['In a car', `${N(7)} go, ${N(6)} brake, ${N(0)} handbrake, ${N(1)} horn, ${N(4)} repair`], [N(7), 'Punch, three in a row for a combo'], [N(6), 'Hold to lock on to someone'], [N(2), 'Third person'], [N(9), 'Map, with quick travel'], ['D-pad', 'Up and down for volume, left to fly, right for options']];
+  const d = $('keys'); pad.keysWere ??= d.innerHTML; const N = padName, rows = [['Left stick', 'Walk, push right over to run'], ['Right stick', 'Look around'], [N(0), 'Jump (dodge in a fight)'], [N(3), 'Steal a car, get out, use the lift'], ['In a car', `${N(7)} go, ${N(6)} brake, ${N(0)} handbrake, ${N(1)} horn, ${N(4)} repair, hold ${N(5)} to restart a lap`], [N(7), 'Punch, three in a row for a combo'], [N(6), 'Hold to lock on to someone'], [N(2), 'Third person'], [N(9), 'Map, with quick travel'], ['D-pad', 'Up and down for volume, left to fly, right for options']];
   d.innerHTML = pad.on ? rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('') : pad.keysWere;
 };
 const padMode = v => { if (pad.on === v) return; pad.on = v; document.body.classList.toggle('pad', v); if (!v) padRest(); padHelp(); hintWas = null; };
-const padRest = () => { // let go of everything
+const padRest = () => { regrid.pad = false; // let go of everything
   stick.x = stick.y = 0; for (const k of ['Space', 'KeyC']) if (pad['k' + k]) { keys[k] = false; pad['k' + k] = false; } if (lk.on === 'pad') lockHold(null); padPick(null);
 };
 const padKey = (k, v) => { if (v) { keys[k] = true; pad['k' + k] = true; } else if (pad['k' + k]) { keys[k] = false; pad['k' + k] = false; } };
@@ -2923,7 +2923,7 @@ const padTick = dt => {
   if (me.car || me.act) { if (lk.on === 'pad') lockHold(null); padKey('KeyC', false); padKey('Space', !!driving && now[0]); if (hit(1) && me.car) honk(0); if (hit(4) && driving) repair(); }
   else if (me.fly) { padKey('Space', now[0] || now[7]); padKey('KeyC', now[1] || now[6]); }
   else { padKey('Space', false); padKey('KeyC', false); if (hit(0) || hit(1)) hop(); if (hit(7) || hit(5)) attack(); if (now[6] && lk.on !== 'pad' && !lk.on && hit(6)) lockHold('pad'); else if (!now[6] && lk.on === 'pad') lockHold(null); }
-  if (hit(3)) doUse(); if (hit(2)) person(); if (hit(9)) map(true); if (hit(8)) $('bnet')?.click(); if (hit(12)) louder(.1); if (hit(13)) louder(-.1); if (hit(14)) fly(); if (hit(15)) options(true);
+  regrid.pad = now[5] && !!regrid.ok; if (hit(3)) doUse(); if (hit(2)) person(); if (hit(9)) map(true); if (hit(8)) $('bnet')?.click(); if (hit(12)) louder(.1); if (hit(13)) louder(-.1); if (hit(14)) fly(); if (hit(15)) options(true);
   const k = me.shake || 0; if (k > pad.shake + .008) buzz(g, clamp(k * 2.4, .12, 1), 90 + k * 500); pad.shake = k; if (me.rag && !pad.rag) buzz(g, .8, 260); pad.rag = !!me.rag;
   pad.was = now;
 };
@@ -3055,10 +3055,13 @@ const berth = (V, p) => { // where vehicle V can stand near place p: [x, z, fx, 
   return spots.find(s => clear(s[1]))?.[1];
 };
 const makeRoom = (x, z, len) => { for (const c of cars) for (let n = 0; n < 6 && Math.hypot(c.x - x, c.z - z) < (len + c.len) / 2 + 5; n++) relocate(c); }; // traffic in the way starts again somewhere else
+const setDown = (V, q) => { // the vehicle you're driving, stopped and upright at [x, z, fx, fz], with you behind the wheel
+  V.y = 0; V.ry = ryOf(q[2], q[3]); upright(V, q[0], q[1]);
+  Object.assign(V, { f: 0, st: 0, stun: 0, camY: undefined, dryAt: [q[0], q[1]] }); Object.assign(me, { x: V.x, y: V.y, z: V.z, fly: false, jump: null, shake: 0, safe: [q[0], q[1]], yaw: V.ry - PI / 2, pitch: me.third ? -.16 : -.04 }); flyUI();
+};
 const bringCar = p => { // true if the vehicle you're driving came with you
   const V = me.car; if (!V || me.pas) return false; const q = berth(V, p); if (!q) { getOut(true); return false; }
-  focus.x = q[0]; focus.z = q[1]; if (!net.guest) makeRoom(q[0], q[1], V.len); V.y = 0; V.ry = ryOf(q[2], q[3]); upright(V, q[0], q[1]);
-  Object.assign(V, { f: 0, st: 0, stun: 0, camY: undefined, dryAt: [q[0], q[1]] }); Object.assign(me, { x: V.x, y: V.y, z: V.z, fly: false, jump: null, shake: 0, safe: [q[0], q[1]], yaw: V.ry - PI / 2, pitch: me.third ? -.16 : -.04 }); flyUI(); return true;
+  focus.x = q[0]; focus.z = q[1]; if (!net.guest) makeRoom(q[0], q[1], V.len); setDown(V, q); return true;
 };
 for (const p of PLACES) { const b = document.createElement('button'); b.textContent = p.n; b.style.left = clamp(p.lx / M.W * 100, 13, 86) + '%'; b.style.top = (p.ly + NORTH) / (M.H + NORTH) * 100 + '%'; b.onclick = () => { map(false); jumpTo(() => { if (bringCar(p)) return; me.fly = false; const q = p.yaw === undefined ? go(...p.go) : p.go; me.x = q[0]; me.z = q[1]; me.yaw = p.yaw ?? Math.atan2(me.x - p.x, me.z - p.z); me.pitch = .05; me.y = 0; flyUI(); }, true); }; $('mapbox').append(b); }
 const map = v => { if (!me.on) return; $('map').hidden = !v; if (v) { options(false, false); document.exitPointerLock?.(); for (const k in keys) keys[k] = false; bg.drawImage(mapC, 0, 0); whoMap(); $('mapbar').firstElementChild.textContent = me.car && !me.pas ? 'Pick a place to go straight there, vehicle and all.' : 'Pick a place to go straight there.'; $('mapx').focus(); } else document.activeElement?.blur(); };
@@ -3226,7 +3229,7 @@ const LAPB = { rows: 5, out: 2.1, back: 1.2, near: 2.6, order: [7, 3, 4, 5, 6, 8
 const lapV = { on: false, u: 0, k: null, arc: 0, lock: false, to: new V3(), q: new T.Quaternion(), p: new V3() }; // u: how far over the camera is
 const lapMe = (() => { let i = ''; try { i = localStorage.getItem('rv-id') || ''; } catch (_) { } if (!/^[a-z0-9]{6,20}$/.test(i)) { i = Math.random().toString(36).slice(2, 12).padEnd(6, '0'); try { localStorage.setItem('rv-id', i); } catch (_) { } } return i; })(); // tells your times from other people's, whatever anyone is called
 const lapOf = (() => { try { return JSON.parse(localStorage.getItem('rv-board')) || {}; } catch (_) { return {}; } })(); // other people's best laps: kind of vehicle, then player, then { n: name, t: seconds }. Your own are in TT.best
-const lapPro = {"id":"pjoz4nzpi6","name":"Nate","laps":{"2":66.495,"6":35.47,"9":25.424},"others":{"s2hkmso0or":{"laps":{"9":21.789},"n":"Mitchy"}}}; // the times that come with the game: laps.json, filled in by npm run laps in desktop
+const lapPro = {"id":"pjoz4nzpi6","name":"Nate","laps":{"1":53.346,"2":66.495,"6":35.47,"9":25.155},"others":{"s2hkmso0or":{"laps":{"0":45.316,"1":51.217,"2":64.665,"3":35.15,"4":35.123,"5":35.917,"6":33.13,"7":30.237,"8":21.75,"9":21.789,"10":45.259,"11":45.23,"12":45.351,"13":51.05},"n":"Mitchy"}}}; // the times that come with the game: laps.json, filled in by npm run laps in desktop
 const myLap = k => TT.best[k] ? { [lapMe]: { n: net.name || 'Player', t: TT.best[k].t } } : {};
 const lapsAll = () => Object.fromEntries(SPEC.map((_, k) => [k, { ...lapOf[k], ...myLap(k) }]).filter(([, o]) => Object.keys(o).length));
 const takeLaps = (o, live) => { // someone else's times; gives back whatever was news
@@ -3298,6 +3301,31 @@ addEventListener('keydown', e => { if (!lapV.on || e.ctrlKey || e.metaKey || e.a
   e.preventDefault(); e.stopImmediatePropagation(); if (c === 'ArrowLeft' || c === 'KeyA') lapTurn(-1); else if (c === 'ArrowRight' || c === 'KeyD') lapTurn(1); else if (!e.repeat && /^(KeyE|Escape|Enter|Space)$/.test(c)) lapClose(c !== 'Escape'); }, true);
 for (const n of ['pointerdown', 'mousedown', 'wheel']) addEventListener(n, e => { if (lapV.on && e.target === $('view')) e.stopImmediatePropagation(); }, { capture: true, passive: true }); // no punching or grabbing the mouse meanwhile
 
+// ---------- start the lap again: hold T (or RB, or the button) and you and your car are back on the grid, mended, with the clock at nothing ----------
+const REGRID = { hold: .4, spots: [2, 3, 1, 4, 0], near: 30, far: 150 }; // seconds to hold it, so a slip doesn't cost you a lap; P3, then the next ones if somebody is standing in it; how close to the track counts, and how far from it if you've been driving here
+const regrid = { key: false, pad: false, t: 0, V: null, ok: null, look: 0 }; // V: the car you were last driving on the track
+const gridAt = (k, V) => { const q = lapAt(-4 - k * 4), o = k % 2 ? -2.3 : 2.3, u = -V.len / 2 - .35; return [q.x + q.fx * u + q.fz * o, q.z + q.fz * u - q.fx * o, q.fx, q.fz]; }; // nose just behind the painted line
+const offTrack = V => { let b = 1e9; for (let i = 0; i < LN; i += 3) b = Math.min(b, Math.hypot(LAP[i].x - V.x, LAP[i].z - V.z)); return b; };
+const regridCar = () => { // which car would come back with you, if any
+  if (!me.on || ed.on || fade || me.pas || me.fly || lapV.on || !$('map').hidden) return null; const near = V => V && (offTrack(V) < REGRID.near || V === regrid.V && offTrack(V) < REGRID.far) ? V : null;
+  if (me.car) return TT.on === 'run' || TT.on === 'ready' ? me.car : near(me.car);
+  const W = regrid.V; if (!W) return null; const V = left.includes(W) || loose.includes(W) ? W : netV.get(uidOf(W)); return V && !mates.some(m => m.car && (m.car === V || uidOf(m.car) === uidOf(V))) && Math.hypot(V.x - me.x, V.z - me.z) < REGRID.far && offTrack(V) < REGRID.far ? V : null; // thrown out, or got out to look at the damage
+};
+const regridGo = () => {
+  const V = regridCar(); if (!V) return false; if (me.act) endAct(); ragEnd(); fightOff();
+  if (me.car !== V) { if (me.car) return false; const i = loose.indexOf(V); if (i >= 0) { loose.splice(i, 1); left.push(V); } if (left.includes(V)) { if (V.b) unsolid(V.b); V.b = null; left.splice(left.indexOf(V), 1); V.wreck = V.twin = false; V._vb = null; me.car = V; hero.visible = false; Object.assign(me, { vx: 0, vy: 0, vz: 0, boom: 0, looked: -9, jump: null }); } else getIn({ V, from: 'net' }); }
+  const busy = q => [...loose, ...left, ...netV.values(), ...mates.filter(m => m.car && !m.pas).map(m => m.car)].some(o => o !== V && Math.hypot(o.x - q[0], o.z - q[1]) < (o.len + V.len) / 2 + .6) || [...peds, ...mates.filter(m => !m.car)].some(o => Math.hypot(o.x - q[0], o.z - q[1]) < V.len / 2 + .8);
+  setDown(V, REGRID.spots.map(k => gridAt(k, V)).find(q => !busy(q)) || gridAt(2, V)); if (hurtCar(V)) repair(); driveUI(); me.boom = 0; V.om = 0;
+  Object.assign(TT, { on: 'ready', V, t: 0, sat: 0, next: 0, i: 0, miss: false, splits: [], gap: '', gapT: 0, why: '', nose: null }); trialGates(); trialBar.set('ready'); chime(660); say('Back on the grid'); return true;
+};
+const regridTick = dt => {
+  if (me.car && !me.pas && (TT.on === 'run' || TT.on === 'ready')) regrid.V = me.car; if ((regrid.look -= dt) <= 0) { regrid.look = .2; regrid.ok = regridCar(); }
+  const held = regrid.key || regrid.pad; if (!held) regrid.t = 0; else if (regrid.t >= 0 && regridCar()) { regrid.t += dt; if (regrid.t >= REGRID.hold) { regridGo(); regrid.t = -1; } } // once each time you hold it
+  const b = $('regrid'), on = !!regrid.ok; if (b.hidden === on) b.hidden = !on; if (!on) return; const s = 'Restart lap' + (isTouch && !pad.on ? '' : '  hold ' + (pad.on ? padName(5) : 'T')), f = Math.round(clamp(regrid.t / REGRID.hold, 0, 1) * 100) + '%'; if (b.textContent !== s) b.textContent = s; if (b.style.getPropertyValue('--f') !== f) b.style.setProperty('--f', f);
+};
+$('regrid').onclick = e => { regridGo(); e.target.blur(); };
+addEventListener('keydown', e => { if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.target.type !== 'text' && !(e.target.tagName === 'INPUT' && e.target.type !== 'range')) regrid.key = true; }); addEventListener('keyup', e => { if (e.code === 'KeyT') regrid.key = false; }); addEventListener('blur', () => { regrid.key = false; });
+
 // ---------- main loop ----------
 const size = () => { gl.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; lens(); }; addEventListener('resize', size); size();
 let last = performance.now(), T0 = 0, frames = 0, slow = 0, here = '', hintWas, shot = false;
@@ -3307,7 +3335,7 @@ function tick(dt) {
   const still = ed.on && ed.frozen; T0 += dt; U.time.value = T0; if (!ed.on) { moveDoors(dt); if (!timeStill()) hour = (hour + dt / 55) % 24; } light(); if (!still) { paintSignals(T0); moveCars(dt, T0); moveTrains(dt); }
   if (ed.on) { if (TT.on === 'run') trialEnd('You opened the editor'); ed.tick(dt); focus.x = cam.position.x; focus.z = cam.position.z; }
   else if (me.on && !shot) {
-    if ((fi.st || fi.m) && (me.act || me.rag || me.car)) fightOff(); if (lk.p && (me.act || me.rag || me.car)) { lockTo(null); lk.had = false; lk.box = 0; lockMark(); } if (me.act) act(dt); else if (me.rag) ragdoll(dt); else if (me.car) { if (!me.pas) drive(dt); } else walk(dt); wrecks(dt); trial(dt); focus.x = me.x; focus.z = me.z;
+    if ((fi.st || fi.m) && (me.act || me.rag || me.car)) fightOff(); if (lk.p && (me.act || me.rag || me.car)) { lockTo(null); lk.had = false; lk.box = 0; lockMark(); } if (me.act) act(dt); else if (me.rag) ragdoll(dt); else if (me.car) { if (!me.pas) drive(dt); } else walk(dt); wrecks(dt); regridTick(dt); trial(dt); focus.x = me.x; focus.z = me.z;
     if (!blind) mini(dt); if (frames % 6 === 0) { if (!$('map').hidden) whoMap(); const u = fade ? null : use(), s = u && u.s ? (isTouch ? u.s : (pad.on ? padName(3) : 'E') + '  ' + u.s) : ''; if (s !== hintWas) { hintWas = s; $('hint').hidden = !s; $('hint').textContent = s; } let p, best = 190; for (const q of PLACES) { const d = Math.hypot(q.x - me.x, q.z - me.z); if (d < best) { best = d; p = q; } } if (p && p.n !== here) { here = p.n; if (!me.fly) say(p.n); } }
   } else if (!shot) { const a = calm ? .35 : .35 + Math.sin(T0 * .03) * .25, w = innerWidth > 900 ? 1 : 0; cam.position.set(LX - Math.sin(a) * 430 + 60, 150, LZ + Math.cos(a) * 470); cam.lookAt(LX - 150 * w, 10 - 70 * (1 - w), LZ - 60); }
   netTick(dt); if (!still) { moveMates(dt); if (me.pas) ridden(dt); movePeds(dt); } cabin(); lapCam(dt); // after the vehicles, so people react to where those really are
@@ -3323,6 +3351,6 @@ function loop(now) {
 const hot = self.claude?.hot; hot?.snapshot?.(() => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, hour, on: me.on, fly: me.fly, third: me.third, zoom: me.zoom }));
 const ready = d => { if (d && typeof d.x === 'number') { me.x = d.x; me.y = d.y; me.z = d.z; me.yaw = d.yaw; me.pitch = d.pitch; hour = d.hour; me.fly = !!d.fly; me.cy = me.y + 1.68; flyUI(); if (d.zoom) me.zoom = d.zoom; if (d.third) person(true); if (d.on) start(); } $('go').disabled = false; $('go').textContent = 'Start walking'; requestAnimationFrame(loop); };
 hot?.ready ? hot.ready(ready) : ready(hot?.data);
-self.riverview = { MINI, mini, LAPB, lapSent, lapCan, askOpen, askClose, lapPro, lapMe, lapV, lapO, lapOf, lapRows, takeLaps, lapsAll, lapNew, lapNear, lapOpen, lapClose, PLACES, berth, bringCar, streets, focus, SHADE, shadeI, shades, rides, TT, TRIAL, CPS, trialEnd, FAMILY, isCar, isVan, F1K, F1P: F1S[0], F1S, f1Keep, f1Back, pilotUp, SPEC, LAP, repair, dentUp, hurtCar, ENTRY, PIT, PADDOCK, LOT, PITS, STANDS, DECKAT, deckAt, RB, floorAt, volume, mute, level: () => ({ vol, quiet, gain: loud(), now: out?.gain.value, running: ac?.state }), SEATS, PAD, pad, stick, padTick, ROLL, TURN, steerOf, rollWheels, spinI, carI, dentBook, uidOf, struck, wake, carOf, freeSeat, sitIn, idOf, canUse: use, scrap, unsolid, FAR, farP, codeOf, wear, JK, rival, onMe, memOf, punchMe, punchMate, takePunch, wallop, fromGuest, fromHost, spar: SPAR, mates, MATE, join, leave, hopIn, hopOut, buddy, drv, feet, BOT, SHARE, relocate, DRIVE, net, NETW, netV, hostGame, stopHosting, joinGame, leaveGame, snapFor, stateOf, sound, EARS, voices: () => voices, hear, honk, heardAt, engine, look, lk, LOCK, lockHold, lockTo, lockDir, sparring, fi, dodge: sidestep, DODGE, hop, dodgy, blocking, MIND, mind, witness, recall, driverOut, eject, knock, findBlocks, sees, rejoin, towards, MOVES, BRAWL, attack, fpG, hearts: () => arms, ed, objs, solidsAt: near, PED, pedHit, pedFall, pedJoints, pm, ragStart, ragEnd, struckBy, bail, RAG, heroJoints, enterCar, leaveCar, doorOf, doors, seatOf, GAIT, gait, legIK, legs, heroIn, blocks: typeof blocks === 'undefined' ? [] : blocks, KIND, scene, unsolid, RAMPS, rampUp, loose, flying, makeRide, upright, floorAt, letGo, parked, left, near, pushOut, dry, boxOf, SPEC, getIn, getOut, ride, hero, cam, camBlocked, person, me, cars, peds, keys, tick, gl, start, use: doUse, G, X, Z, at, bl, trees, map, time: h => hour = h, hourNow: () => hour, view: (x, y, z, a, b, c) => { shot = true; hero.visible = false; cam.position.set(x, y, z); cam.lookAt(a, b, c); }, free: () => { shot = false; }, get hour() { return hour; } };
+self.riverview = { MINI, mini, REGRID, regrid, regridGo, regridCar, gridAt, loose, LAPB, lapSent, lapCan, askOpen, askClose, lapPro, lapMe, lapV, lapO, lapOf, lapRows, takeLaps, lapsAll, lapNew, lapNear, lapOpen, lapClose, PLACES, berth, bringCar, streets, focus, SHADE, shadeI, shades, rides, TT, TRIAL, CPS, trialEnd, FAMILY, isCar, isVan, F1K, F1P: F1S[0], F1S, f1Keep, f1Back, pilotUp, SPEC, LAP, repair, dentUp, hurtCar, ENTRY, PIT, PADDOCK, LOT, PITS, STANDS, DECKAT, deckAt, RB, floorAt, volume, mute, level: () => ({ vol, quiet, gain: loud(), now: out?.gain.value, running: ac?.state }), SEATS, PAD, pad, stick, padTick, ROLL, TURN, steerOf, rollWheels, spinI, carI, dentBook, uidOf, struck, wake, carOf, freeSeat, sitIn, idOf, canUse: use, scrap, unsolid, FAR, farP, codeOf, wear, JK, rival, onMe, memOf, punchMe, punchMate, takePunch, wallop, fromGuest, fromHost, spar: SPAR, mates, MATE, join, leave, hopIn, hopOut, buddy, drv, feet, BOT, SHARE, relocate, DRIVE, net, NETW, netV, hostGame, stopHosting, joinGame, leaveGame, snapFor, stateOf, sound, EARS, voices: () => voices, hear, honk, heardAt, engine, look, lk, LOCK, lockHold, lockTo, lockDir, sparring, fi, dodge: sidestep, DODGE, hop, dodgy, blocking, MIND, mind, witness, recall, driverOut, eject, knock, findBlocks, sees, rejoin, towards, MOVES, BRAWL, attack, fpG, hearts: () => arms, ed, objs, solidsAt: near, PED, pedHit, pedFall, pedJoints, pm, ragStart, ragEnd, struckBy, bail, RAG, heroJoints, enterCar, leaveCar, doorOf, doors, seatOf, GAIT, gait, legIK, legs, heroIn, blocks: typeof blocks === 'undefined' ? [] : blocks, KIND, scene, unsolid, RAMPS, rampUp, loose, flying, makeRide, upright, floorAt, letGo, parked, left, near, pushOut, dry, boxOf, SPEC, getIn, getOut, ride, hero, cam, camBlocked, person, me, cars, peds, keys, tick, gl, start, use: doUse, G, X, Z, at, bl, trees, map, time: h => hour = h, hourNow: () => hour, view: (x, y, z, a, b, c) => { shot = true; hero.visible = false; cam.position.set(x, y, z); cam.lookAt(a, b, c); }, free: () => { shot = false; }, get hour() { return hour; } };
 }
 }

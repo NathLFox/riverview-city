@@ -13,8 +13,11 @@ const berth = (V, p) => { // where vehicle V can stand near place p: [x, z, fx, 
   return spots.find(s => clear(s[1]))?.[1];
 };
 const makeRoom = (x, z, len) => { for (const c of cars) for (let n = 0; n < 6 && Math.hypot(c.x - x, c.z - z) < (len + c.len) / 2 + 5; n++) relocate(c); }; // traffic in the way starts again somewhere else
+const setDown = (V, q) => { // the vehicle you're driving, stopped and upright at [x, z, fx, fz], with you behind the wheel
+  V.y = 0; V.ry = ryOf(q[2], q[3]); upright(V, q[0], q[1]);
+  Object.assign(V, { f: 0, st: 0, stun: 0, camY: undefined, dryAt: [q[0], q[1]] }); Object.assign(me, { x: V.x, y: V.y, z: V.z, fly: false, jump: null, shake: 0, safe: [q[0], q[1]], yaw: V.ry - PI / 2, pitch: me.third ? -.16 : -.04 }); flyUI();
+};
 const bringCar = p => { // true if the vehicle you're driving came with you
   const V = me.car; if (!V || me.pas) return false; const q = berth(V, p); if (!q) { getOut(true); return false; }
-  focus.x = q[0]; focus.z = q[1]; if (!net.guest) makeRoom(q[0], q[1], V.len); V.y = 0; V.ry = ryOf(q[2], q[3]); upright(V, q[0], q[1]);
-  Object.assign(V, { f: 0, st: 0, stun: 0, camY: undefined, dryAt: [q[0], q[1]] }); Object.assign(me, { x: V.x, y: V.y, z: V.z, fly: false, jump: null, shake: 0, safe: [q[0], q[1]], yaw: V.ry - PI / 2, pitch: me.third ? -.16 : -.04 }); flyUI(); return true;
+  focus.x = q[0]; focus.z = q[1]; if (!net.guest) makeRoom(q[0], q[1], V.len); setDown(V, q); return true;
 };
