@@ -52,7 +52,7 @@ export class Room extends DurableObject {
 }
 
 // ---------- lap times players have chosen to send in ----------
-const CARS = [['Graft Convoy', 38], ['Graft Mover', 31], ['Bus', 22], ['Ponce Jabber', 54], ['Jasmine Fable', 57], ['Kiji Ultra', 60], ['Merlin M1', 68], ['Regazzi F355', 76], ['Regazzi F310', 94], ['Johnsons FW18', 94], ['Graft Festival', 38], ['Luton Vector', 38], ['Luton Astro', 38], ['Luton Double', 31]]; // in the game's order (SPEC), with top speeds in metres a second; the game's laps test checks these match
+const CARS = [['Graft Convoy', 38], ['Graft Mover', 31], ['Bus', 22], ['Ponce Jabber', 54], ['Jasmine Fable', 57], ['Kiji Ultra', 60], ['Merlin M1', 68], ['Ragazzo F355', 76], ['Ragazzo F310', 94], ['Johnsons FW18', 94], ['Graft Festival', 38], ['Luton Vector', 38], ['Luton Astro', 38], ['Luton Double', 31]]; // in the game's order (SPEC), with top speeds in metres a second; the game's laps test checks these match
 const LAP = 1285.9, GATES = 13, MOST = 3000, HOUR = 3600e3; // metres round; stretches between checkpoints; how many times are kept
 const say = (o, status = 200) => Response.json(o, { status }), time = t => { const c = Math.floor(t * 100 + 1e-6), z = v => String(v).padStart(2, '0'); return Math.floor(c / 6000) + ':' + z(Math.floor(c / 100) % 60) + '.' + z(c % 100); };
 export const lapOk = o => { // could anybody have driven this?

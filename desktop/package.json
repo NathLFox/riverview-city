@@ -34,7 +34,7 @@
     "portable": {
       "artifactName": "Riverview City 1996.exe"
     },
-    "buildVersion": "0.1.5.1"
+    "buildVersion": "0.1.5.6"
   },
   "devDependencies": {
     "electron": "^45.8.2",

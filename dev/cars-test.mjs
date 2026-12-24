@@ -57,8 +57,8 @@ const sppics = async ({ ev, snap, frames }) => {
   await ev("document.getElementById('toast').style.display='none';document.getElementById('hud').style.opacity=0;riverview.time(13)");
   await ev("(()=>{const r=riverview,q=r.LAP[10],a=Math.atan2(-q.fz,q.fx);self.L=[3,4,5,6,7].map((k,i)=>{const V=r.makeRide(k,['#b9bec4','#f39a12','#c3121c','#aab3bb','#c3121c'][i],q.x,q.z,a);V.ry=a;r.upright(V,q.x,q.z);V.body.material.userData.spin.value.set(0,0,0,0);return V})})()");
   const one = async (n, k, a, h, d) => { await ev(`(()=>{const r=riverview;let p;self.L.forEach(v=>{v.g.visible=v.k===${k};if(v.g.visible)p=v});const A=p.ry+${a};r.view(p.x+Math.cos(A)*${d},${h},p.z-Math.sin(A)*${d},p.x,.5,p.z)})()`); await frames(8); await snap('sp-' + n + '-' + k); };
-  for (const k of (process.env.K || '3,4,5,6,7').split(',').map(Number)) { await one('f', k, -.62, 1.5, 4.2); await one('r', k, 2.55, 1.5, 4.2); await one('s', k, 1.57, .8, 4.2); }
-  if (process.env.NIGHT) { await ev('riverview.time(21.5)'); for (const k of [3, 4, 5, 6, 7]) { await one('nf', k, -.5, 1.3, 4.2); await one('nr', k, 2.6, 1.3, 4.2); } }
+  for (const k of (process.env.K || '3,4,5,6,7').split(',').map(Number)) { await one('f', k, -.62, 1.5, 4.2); await one('r', k, 2.55, 1.5, 4.2); await one('s', k, 1.57, .8, 4.2); await one('hf', k, 0, .9, 3.8); await one('hr', k, Math.PI, .9, 3.8); await one('t', k, -.9, 3.2, 3.2); await one('cf', k, -.3, .95, 2.9); await one('cr', k, 2.8, 1.1, 2.9); }
+  if (process.env.NIGHT) { await ev('riverview.time(21.5)'); for (const k of (process.env.K || '3,4,5,6,7').split(',').map(Number)) { await one('nf', k, -.5, 1.3, 4.2); await one('nr', k, 2.6, 1.3, 4.2); } }
   await ev('riverview.time(13);self.L.forEach(v=>riverview.scrap(v));riverview.free()');
 };
 export default { sppics, vanpics, vanmix, busplay, buspics, carpics, carmix, carplay };
