@@ -2,7 +2,7 @@
 
 A 3D city you can walk, drive, fight and explore, alone or with friends.
 
-**Latest: [v0.1.3](https://github.com/NathLFox/riverview-city/releases/tag/v0.1.3).** Lap times on the raceway scoreboard, fast travel that brings your vehicle, and an options menu. The last big one was [v0.1.0, The Racing Update](https://github.com/NathLFox/riverview-city/releases/tag/v0.1.0).
+**Latest: [v0.1.4](https://github.com/NathLFox/riverview-city/releases/tag/v0.1.4).** New lap times to beat, and you can send in a time for any vehicle. [v0.1.3](https://github.com/NathLFox/riverview-city/releases/tag/v0.1.3) added the lap time board, fast travel that brings your vehicle, and options. The last big one was [v0.1.0, The Racing Update](https://github.com/NathLFox/riverview-city/releases/tag/v0.1.0).
 
 ![Five sports cars lined up past the start line](docs/racing-update/sports-cars.jpg)
 

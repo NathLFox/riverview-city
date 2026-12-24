@@ -74,7 +74,7 @@ export class Laps extends DurableObject {
       const l = lapOk(o); if (!l) return say({ no: 'not a lap' }, 400); const old = sql.exec('SELECT t FROM laps WHERE id = ? AND k = ?', l.id, l.k).toArray()[0]; if (old && old.t <= l.t) return say({ ok: true });
       if (!old && sql.exec('SELECT COUNT(*) AS c FROM laps').one().c >= MOST) return say({ no: 'full' }, 503);
       sql.exec('INSERT OR REPLACE INTO laps VALUES (?, ?, ?, ?, ?, ?, ?)', l.id, l.k, l.n, l.t, JSON.stringify(l.s), String(o.ver || '').replace(/[^\w.]/g, '').slice(0, 12), Date.now());
-      const now = Date.now(); this.told = this.told.filter(x => now - x < HOUR); if (this.told.length < 30) { this.told.push(now); this.ctx.waitUntil(this.discord('🏁 **' + l.n.replace(/[_*~`|]/g, '\\$&') + '** beat the board in the **' + CARS[l.k][0] + '**: ' + time(l.t))); } return say({ ok: true });
+      const now = Date.now(); this.told = this.told.filter(x => now - x < HOUR); if (this.told.length < 30) { this.told.push(now); this.ctx.waitUntil(this.discord('🏁 **' + l.n.replace(/[_*~`|]/g, '\\$&') + (o.first === true ? '** set a first time in the **' : '** beat the board in the **') + CARS[l.k][0] + '**: ' + time(l.t))); } return say({ ok: true });
     }
     if (!await this.owner(req)) return say({ no: 'key' }, 403);
     if (req.method === 'GET') return say({ laps: sql.exec('SELECT * FROM laps ORDER BY k, t').toArray().map(r => ({ ...r, s: JSON.parse(r.s), car: CARS[r.k]?.[0], time: time(r.t) })) });
