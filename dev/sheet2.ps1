@@ -1,0 +1,3 @@
+# sheet of any pictures in dev\rv, two across: powershell -File dev\sheet2.ps1 <out.png> car-escort-f,before\car-escort-f
+param($out,[string]$names) Add-Type -AssemblyName System.Drawing; $n=$names.Split(','); $rows=[math]::Ceiling($n.Count/2); $o=New-Object Drawing.Bitmap 1500,(503*$rows); $g=[Drawing.Graphics]::FromImage($o); $g.InterpolationMode='HighQualityBicubic'; $i=0
+foreach($k in $n){ $b=[Drawing.Image]::FromFile("$PSScriptRoot\rv\$k.jpg"); $g.DrawImage($b,(New-Object Drawing.Rectangle (750*($i%2)),(503*[math]::Floor($i/2)),745,500),(New-Object Drawing.Rectangle 230,90,900,604),'Pixel'); $b.Dispose(); $i++ }; $o.Save($out)

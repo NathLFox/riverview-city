@@ -1,0 +1,3 @@
+# contact sheet of chosen pictures: powershell -File dev\sheet.ps1 <out.png> nc-3,cr-3,...  (from dev\rv\sp-*.jpg, two across)
+param($out,[string]$names) Add-Type -AssemblyName System.Drawing; $n=$names.Split(','); $rows=[math]::Ceiling($n.Count/2); $o=New-Object Drawing.Bitmap 1500,(503*$rows); $g=[Drawing.Graphics]::FromImage($o); $g.InterpolationMode='HighQualityBicubic'; $i=0
+foreach($k in $n){ $b=[Drawing.Image]::FromFile("$PSScriptRoot\rv\sp-$k.jpg"); $g.DrawImage($b,(New-Object Drawing.Rectangle (750*($i%2)),(503*[math]::Floor($i/2)),745,500),(New-Object Drawing.Rectangle 265,110,850,570),'Pixel'); $b.Dispose(); $i++ }; $o.Save($out)

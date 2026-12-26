@@ -1,0 +1,17 @@
+// ---------- and the same for vehicles: hold it near one you like to walk round it, with its name and figures above ----------
+const rideBox = c => ({ x: c.x, z: c.z, w: (c.len || KIND[c.k || 0].len) / 2, d: SPEC[c.k || 0].w / 2, c: Math.cos(c.ry), s: Math.sin(c.ry) });
+const rideNear = c => { const b = rideBox(c), dx = me.x - b.x, dz = me.z - b.z, u = dx * b.c - dz * b.s, v = dx * b.s + dz * b.c, cu = clamp(u, -b.w, b.w), cv = clamp(v, -b.d, b.d); return { b, cu, cv, far: Math.hypot(u - cu, v - cv), at: (u, v) => [b.x + u * b.c + v * b.s, b.z - u * b.s + v * b.c] }; }; // the closest part of it to you
+const rideAim = c => { const n = rideNear(c); return n.at(n.cu * (c.k === 2 ? .7 : .25), 0); }; // you look at the middle, leaning towards the end you're standing by
+const asRide = c => ({ ride: c, get x() { return rideAim(c)[0]; }, get z() { return rideAim(c)[1]; }, get y() { return c.y || 0; }, tall: SPEC[c.k || 0].h });
+const rideHere = c => c !== me.car && !c.gone && (loose.includes(c) || left.includes(c) || cars.includes(c) || parked.includes(c) || mates.some(m => m.car === c));
+const ridesBy = () => [...parked.filter(c => !c.gone), ...cars, ...left, ...loose, ...mates.map(m => m.car).filter(Boolean)].filter(c => c !== me.car && Math.abs(c.x - me.x) < 20 && Math.abs(c.z - me.z) < 20).map(asRide);
+const rideOff = p => { const n = rideNear(p.ride), a = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([i, j]) => { const [x, z] = n.at(i * n.b.w, j * n.b.d); return off(Math.atan2(x - me.x, z - me.z), me.yaw + PI); }), lo = Math.min(...a), hi = Math.max(...a); return lo < 0 && hi > 0 && hi - lo < PI ? 0 : Math.min(...a.map(Math.abs)); }; // how far you'd have to turn to be looking at any of it
+const lockWay = () => { const p = lk.p; if (!p.ride) return lockDir(); const n = rideNear(p.ride); if (n.far < .05) return lockDir(); const [x, z] = n.at(n.cu, n.cv); return Math.atan2(x - me.x, z - me.z); }; // walking is measured from its nearest edge, so left and right follow its outline
+const rideKeep = (f, s) => { const c = lk.p?.ride; if (!c || Math.abs(f) > .1 || Math.abs(s) < .1) { lk.keep = null; return 0; } const { far } = rideNear(c); lk.keep ??= Math.max(far, .6); return clamp((far - lk.keep) * 2.5, -.5, .5); }; // going sideways, you stay as far from it as you were
+const rideFacts = k => { const S = SPEC[k], to = S.top * 2.237 > 61 ? 60 : 40, t = -S.top / S.acc * Math.log(1 - to / 2.237 / S.top); return [S.n[0].toUpperCase() + S.n.slice(1), 'Top speed ' + Math.round(S.top * 2.237) + ' mph', '0 to ' + to + ' mph in ' + t.toFixed(1) + ' s']; }; // worked out from the same numbers it drives by
+let aboutK = -1; const rideMark = () => {
+  const o = $('about'), p = lk.p; let show = !!p?.ride && !me.car && !me.act && !me.rag; if (show) { tmp.set(p.x, p.y + p.tall + .22, p.z).project(cam); show = tmp.z < 1; }
+  if (show) { const k = p.ride.k || 0; if (k !== aboutK) { aboutK = k; o.replaceChildren(...rideFacts(k).map((s, i) => { const e = document.createElement(i ? 'span' : 'b'); e.textContent = s; return e; })); } if (o.hidden) o.hidden = false; const w = o.offsetWidth / 2 + 8, h = o.offsetHeight, top = innerWidth <= 640 ? 134 : 70; o.style.transform = `translate(${clamp((tmp.x + 1) / 2 * innerWidth, w, innerWidth - w).toFixed(1)}px,${clamp((1 - tmp.y) / 2 * innerHeight, h + top, innerHeight - 90).toFixed(1)}px) translate(-50%,-100%)`; }
+  else if (!o.hidden) o.hidden = true;
+};
+

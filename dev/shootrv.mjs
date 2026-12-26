@@ -57,7 +57,7 @@ try {
   if (want.some(w => w.startsWith('m-'))) await (await import('./mind-test.mjs')).default({ cmd, ev, snap, frames, sleep, want });
   if (want.some(w => w.startsWith('r-'))) await (await import('./seats-test.mjs')).default({ ev, snap, sleep, want });
   if (want.includes('pad')) await (await import('./pad-test.mjs')).default({ cmd, ev, snap, sleep, until });
-  for (const k of ['carpics', 'carmix', 'carplay', 'buspics', 'busplay', 'vanpics', 'vanmix', 'sppics']) if (want.includes(k)) await (await import('./cars-test.mjs')).default[k]({ cmd, ev, snap, sleep, frames });
+  for (const k of ['carpics', 'carmix', 'carplay', 'buspics', 'busplay', 'vanpics', 'vanmix', 'sppics', 'cost', 'reverse']) if (want.includes(k)) await (await import('./cars-test.mjs')).default[k]({ cmd, ev, snap, sleep, frames });
   if (want.includes('posters')) await (await import('./trial-test.mjs')).posters({ ev, snap, sleep, frames });
   for (const k of ['trial', 'trialpics', 'regrid']) if (want.includes(k)) await (await import('./trial-test.mjs')).default[k]({ cmd, ev, snap, sleep, frames });
   for (const k of ['f1sum', 'f1two', 'fwpics']) if (want.includes(k)) await (await import('./f1two-test.mjs')).default[k]({ ev, snap, sleep, frames });
@@ -67,6 +67,8 @@ try {
   if (want.includes('smallmap')) await (await import('./mini-test.mjs')).default({ cmd, ev, snap, frames, sleep });
   if (want.includes('myarrow')) await (await import('./arrow-test.mjs')).default({ ev, snap, frames });
   if (want.includes('mapzoom')) await (await import('./zoom-test.mjs')).default({ ev, snap });
+  if (want.includes('inside')) await (await import('./inside-test.mjs')).default({ cmd, ev, snap, sleep, until });
+  if (want.includes('objids')) await (await import('./inside-test.mjs')).objids({ ev });
   if (want.includes('laps')) await (await import('./laps-test.mjs')).default({ cmd, ev, snap, sleep });
   if (want.includes('sendlap')) await (await import('./sendlap-test.mjs')).default({ cmd, ev, snap, sleep });
   if (want.includes('travel')) await (await import('./travel-test.mjs')).default({ cmd, ev, snap, sleep });
@@ -93,6 +95,7 @@ try {
   if (want.includes('vol')) await (await import('./vol-test.mjs')).default({ cmd, ev, snap, sleep, until });
   if (want.includes('fleet')) await (await import('./fleet-test.mjs')).default({ cmd, ev, sleep, until });
   if (want.includes('llock')) await (await import('./lock-test.mjs')).default({ cmd, ev, snap, frames, sleep });
+  if (want.includes('carlook')) await (await import('./look-test.mjs')).default({ cmd, ev, snap, frames, sleep });
   if (want.includes('lpics')) await (await import('./lock-pics.mjs')).default({ cmd, ev, snap, frames });
   if (want.includes('foot')) await (await import('./foot-test.mjs')).default({ ev, snap });
   if (want.includes('fmany')) await (await import('./fight-many.mjs')).default({ ev });

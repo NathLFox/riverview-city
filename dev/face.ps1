@@ -1,0 +1,4 @@
+# close look at a car's face, before over after: powershell -File dev\face.ps1 <kind> <out.png>
+param($k,$out) Add-Type -AssemblyName System.Drawing; $d="$PSScriptRoot\rv\"; $o=New-Object Drawing.Bitmap 1500,1500; $g=[Drawing.Graphics]::FromImage($o); $g.InterpolationMode='HighQualityBicubic'; $y=0
+foreach($p in 'before\',''){ $b=[Drawing.Image]::FromFile("${d}${p}sp-hf-$k.jpg"); $g.DrawImage($b,(New-Object Drawing.Rectangle 0,$y,1500,600),(New-Object Drawing.Rectangle 403,300,450,180),'Pixel'); $b.Dispose(); $y+=602 }
+$b=[Drawing.Image]::FromFile("${d}sp-nf-$k.jpg"); $g.DrawImage($b,(New-Object Drawing.Rectangle 0,1204,740,296),(New-Object Drawing.Rectangle 600,320,320,128),'Pixel'); $b=[Drawing.Image]::FromFile("${d}sp-t-$k.jpg"); $g.DrawImage($b,(New-Object Drawing.Rectangle 750,1204,740,296),(New-Object Drawing.Rectangle 400,250,625,250),'Pixel'); $o.Save($out)
