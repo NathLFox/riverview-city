@@ -1,0 +1,2 @@
+// weather between players: the host clouds it over, then clears it
+(async () => { const r = riverview, wait = ms => new Promise(f => setTimeout(f, ms)); r.net.name = 'Hosty'; await r.hostGame(); const t0 = performance.now(); while (!r.mates.length) { if (performance.now() - t0 > 45000) return { err: 'nobody' }; await wait(100); } await wait(1500); bwx1.click(); await wait(7000); const on = r.wx.grey; bwx2.click(); await wait(8000); const rain = r.wx.rain; bwx0.click(); await wait(11000); return { on, rain, off: r.wx.grey }; })()

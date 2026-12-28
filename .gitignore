@@ -20,3 +20,7 @@ desktop/*-before-*
 *.pem
 *.key
 *.log
+# map pictures and sketches used for planning
+dev/aroad/*.png
+dev/aroad/plan.html
+dev/aroad/crop.ps1

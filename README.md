@@ -2,9 +2,9 @@
 
 A 3D city you can walk, drive, fight and explore, alone or with friends.
 
-**Latest: [v0.1.5.7](https://github.com/NathLFox/riverview-city/releases/tag/v0.1.5.7).** Every car and van has a new look, and you can focus on any vehicle to walk round it and see its name, top speed and acceleration. [v0.1.5](https://github.com/NathLFox/riverview-city/releases/tag/v0.1.5) lets you restart a lap from the grid at any time. [v0.1.3](https://github.com/NathLFox/riverview-city/releases/tag/v0.1.3) added the lap time board, fast travel that brings your vehicle, and options. The last big one was [v0.1.0, The Racing Update](https://github.com/NathLFox/riverview-city/releases/tag/v0.1.0).
+**Latest: [v0.1.6, The Riverview Calling Update](https://github.com/NathLFox/riverview-city/releases/tag/v0.1.6).** More than 3,700 buildings rebuilt, and a new A road right through the middle of the city. Before that, [v0.1.5.7](https://github.com/NathLFox/riverview-city/releases/tag/v0.1.5.7) gave every car and van a new look, [v0.1.3](https://github.com/NathLFox/riverview-city/releases/tag/v0.1.3) added the lap time board and fast travel that brings your vehicle, and [v0.1.0, The Racing Update](https://github.com/NathLFox/riverview-city/releases/tag/v0.1.0) opened the raceway for time trials.
 
-![Five sports cars lined up past the start line](docs/racing-update/sports-cars.jpg)
+![The A96 and its junction at Copperworth Docks](docs/riverview-calling/the-a96.jpg)
 
 | Folder | What's in it |
 |---|---|

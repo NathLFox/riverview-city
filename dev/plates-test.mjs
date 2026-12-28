@@ -1,0 +1,20 @@
+// number plates: shootrv.mjs plates (numbers) | platepics (every vehicle, front and back, and a street)
+const plates = async ({ ev }) => {
+  console.log(await ev(`(()=>{const r=riverview,o={},P=r.parked,c=n=>r.REGS[n-1]||'none';o.regs=new Set(r.REGS).size;o.faces={};r.KIND.forEach((K,k)=>{if(K.g.userData.plates)o.faces[k]=K.g.userData.plates.map(p=>p.join('/')).join(' ')});
+    const has=P.filter(p=>r.regsFor[p.k].length);o.parked=has.length;o.without=has.filter(p=>!p.pn).length;o.traffic=r.cars.length;o.trafficWithout=r.cars.filter(c=>!c.pn).length;const n=r.REGS.map((_,i)=>P.filter(p=>p.pn===i+1).length+r.cars.filter(c=>c.pn===i+1).length);o.each=[Math.min(...n),Math.max(...n)];
+    o.wrongYear=[...has,...r.cars].filter(v=>!r.regsFor[v.k].includes(v.pn)).length;let near=1e9,close=0;for(let i=0;i<has.length;i++)for(let j=i+1;j<has.length;j++)if(has[i].pn===has[j].pn){const d=Math.hypot(has[i].x-has[j].x,has[i].z-has[j].z);if(d<60)close++;near=Math.min(near,d)}o.samePlateWithin60m=close;o.nearest=+near.toFixed(1);
+    o.drawn=has.every(p=>!p.o||p.o.geometry.attributes.iS?.getX(p.i)===p.pn);const G=has.find(p=>p.k===0).o.geometry,H=r.KIND[0].g;o.sharedShape=G.attributes.position===H.attributes.position;return JSON.stringify(o)})()`));
+  console.log(await ev(`(async()=>{const r=riverview,m=r.me,o={};r.person(true);const N=V=>V.body.material.userData.plate.value;
+    const p=r.parked.find(p=>!p.gone&&p.k===11);r.getIn({V:p,from:'parked'});o.parked=N(m.car)===p.pn&&r.plateOf(r.uidOf(m.car))===p.pn;const A=m.car;m.act=null;r.struck(A,14,A.p.clone().addScaledVector(A.F,A.len/2),A.F.clone().multiplyScalar(-1));o.afterCrash=N(A)===p.pn&&!!A.shape&&!!A.body.geometry.attributes.pl;m.car=null;
+    const c=r.cars.find(c=>c.k===12),was=c.pn;r.getIn({V:c,from:'traffic'});o.traffic=N(m.car)===was&&r.plateOf(r.uidOf(m.car))===was;o.nextIsDifferent=c.pn!==was&&c.pn>0;m.car=null;
+    o.f1=(()=>{const f=r.parked.find(p=>!r.regsFor[p.k].length);const V=r.makeRide(f.k,'#ffffff',0,0,0),n=N(V);r.scrap(V);return n})();return JSON.stringify(o)})()`));
+};
+const platepics = async ({ ev, snap, frames }) => {
+  await ev("document.getElementById('toast').style.display='none';document.getElementById('hud').style.opacity=0;riverview.time(13)");
+  for (const k of (process.env.KINDS || '0,1,2,3,4,5,6,7,10,11,12,13').split(',').map(Number)) { await ev(`(()=>{const r=riverview,q=r.LAP[10],a=Math.atan2(-q.fz,q.fx),V=self.V=r.makeRide(${k},'#8f1f28',q.x,q.z,a);V.ry=a;r.upright(V,q.x,q.z);V.body.material.userData.spin.value.set(0,0,0,0)})()`);
+    for (const [n, d] of [['f', 1], ['b', -1]]) { await ev(`(()=>{const r=riverview,p=self.V,A=p.ry+${d > 0 ? .3 : Math.PI - .3},D=p.len/2+1.9;r.view(p.x+Math.cos(A)*D,.95,p.z-Math.sin(A)*D,p.x+Math.cos(p.ry)*p.len/2*${d},.5,p.z-Math.sin(p.ry)*p.len/2*${d})})()`); await frames(6); await snap('pl-' + k + n); } await ev('riverview.scrap(self.V)'); }
+  await ev("(()=>{const r=riverview,P=r.parked.filter(p=>r.regsFor[p.k].length&&!p.gone);let b=P[0],n=0;for(const p of P){const l=P.filter(q=>Math.hypot(p.x-q.x,p.z-q.z)<16).length;if(l>n&&Math.abs(p.x-r.X(606))<350){n=l;b=p}}const c=Math.cos(b.ry),s=-Math.sin(b.ry);r.view(b.x-c*6-s*2.5,1.6,b.z-s*6+c*2.5,b.x+c*4,.6,b.z+s*4)})()"); await frames(20); await snap('pl-street');
+  await ev("(()=>{const c=riverview.cars.find(c=>c.k===12);const a=c.ry+Math.PI-.4;riverview.view(c.x+Math.cos(a)*5.5,1.3,c.z-Math.sin(a)*5.5,c.x,.6,c.z)})()"); await frames(2); await snap('pl-traffic'); await ev('riverview.free()');
+};
+export default { plates, platepics };
+export const edited = async ({ ev, snap, frames }) => console.log('moved and copied in the editor', await ev(`(()=>{const r=riverview,e=r.ed,m=r.me,p=r.parked.find(p=>!p.gone&&p.k===0&&p.ob&&Math.hypot(p.x-m.x,p.z-m.z)>20),was=p.pn,o=p.ob,g=q=>{const a=q.at.find(a=>a.o.geometry.attributes.iS&&a.o.count>a.i);return q.at.map(a=>a.o.geometry.attributes.iS.getX(a.i))};e.select([o]);o.t={...o.t,x:o.t.x+3};e.apply(o);const moved=g(p);e.duplicate();const q=e.sel[0].parts[0],copy=g(q);e.close();return JSON.stringify({was,moved,copy,copyPn:q.pn})})()`));

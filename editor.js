@@ -15,7 +15,7 @@ function cityEditor(W) {
     const keep = objs.filter(ob => ob.parts.every(e => e.at) && ob.parts.length + ob.verts.length + ob.meshes.length); objs.length = 0; for (const ob of keep) objs.push(ob);
     const batches = new Set(); W.headI.userData.own = W.heads;
     for (const ob of objs) { // named by kind and where it was built, so saved changes still fit if the city's code changes elsewhere
-      const base = slug(ob.name === 'Branschurch building' ? 'Old Town building' : ob.name) /* the name it was saved under before the towns were renamed */ + '@' + ob.x.toFixed(1) + ',' + ob.z.toFixed(1); let id = base, n = 2; while (byId.has(id)) id = base + '#' + n++; ob.id = id; byId.set(id, ob); ob.t = start(ob); if (ob.ramp || ob.car) ob.grounded = true;
+      const base = slug(ob.name === 'Branschurch building' ? 'Old Town building' : ob.name) /* the name it was saved under before the towns were renamed */ + '@' + (ob.spot || [ob.x, ob.z]).map(v => v.toFixed(1)).join(',') /* a car moved on to the kerb keeps its old one */; let id = base, n = 2; while (byId.has(id)) id = base + '#' + n++; ob.id = id; byId.set(id, ob); ob.t = start(ob); if (ob.ramp || ob.car) ob.grounded = true;
       for (const k of ob.clocks) ob.verts.push({ b: W.clocks, a: k * 72, z: k * 72 + 72 }); claimMeshes(ob); for (const v of ob.verts) batches.add(v.b); for (const e of ob.parts) if (e.at.length > 1) for (const a of e.at) a.tile.pair = true;
     }
     for (const b of batches) { b.o.userData.batch = b; b.owners.sort((p, q) => p.a - q.a); }
@@ -27,18 +27,18 @@ function cityEditor(W) {
     for (const e of ob.parts) { e.m0 = e.m.clone(); grow(e.at[0].o.geometry, e.m0); }
     for (const v of ob.verts) { const A = v.b.g.attributes; v.p0 = A.position.array.slice(v.a, v.z); v.n0 = A.normal.array.slice(v.a, v.z); if (!v.flat) for (let i = 0; i < v.p0.length; i += 3) box.expandByPoint(a3.fromArray(v.p0, i).applyMatrix4(ob.inv)); }
     for (const k of ob.meshes) { if (!k.m0) { k.o.updateMatrix(); k.m0 = k.o.matrix.clone(); } k.o.matrixAutoUpdate = false; if (!k.flat) grow(k.o.geometry, k.m0); }
-    ob.frontTop = 0; for (const v of ob.verts) if (v.front) for (let i = 1; i < v.p0.length; i += 3) ob.frontTop = Math.max(ob.frontTop, v.p0[i]); for (const e of ob.parts) if (e.front) ob.frontTop = Math.max(ob.frontTop, a3.set(0, geoBox(e.at[0].o.geometry).max.y, 0).applyMatrix4(e.m0).y); for (const k of ob.meshes) if (k.front) ob.frontTop = Math.max(ob.frontTop, geoBox(k.o.geometry).max.y); ob.wallTop = ob.frontTop && ob.parts[0] ? ob.parts[0].m0.elements[5] : 0;
+    ob.frontTop = 0; for (const v of ob.verts) if (v.front) for (let i = 1; i < v.p0.length; i += 3) ob.frontTop = Math.max(ob.frontTop, v.p0[i]); for (const e of ob.parts) if (e.front) ob.frontTop = Math.max(ob.frontTop, a3.set(0, geoBox(e.at[0].o.geometry).max.y, 0).applyMatrix4(e.m0).y); for (const k of ob.meshes) if (k.front) ob.frontTop = Math.max(ob.frontTop, geoBox(k.o.geometry).max.y); ob.wallTop = ob.frontTop && ob.parts[0] ? ob.tudor || ob.red || ob.high ? (ob.tudor || ob.red || ob.high).h : ob.parts[0].m0.elements[5] : 0;
     ob.solids0 = ob.solids.map(b => ({ x: b.x, z: b.z, w: b.w, d: b.d, c: b.c, s: b.s, y0: b.y0, y1: b.y1 })); const G = W.glowG.attributes.position; ob.lights = ob.glows.map(k => { const i = W.lamps0 + k; return { i, p: new V3().fromBufferAttribute(G, i) }; });
     if (ob.ramp) ob.ramp0 = { ...ob.ramp }; for (const s of 'xyz') if (box.max[s] - box.min[s] < .02) box.max[s] = box.min[s] + .02; return ob;
   };
   const light = (i, p) => { const G = W.glowG.attributes.position; p ? G.setXYZ(i, p.x, p.y, p.z) : G.setY(i, -99); G.needsUpdate = true; };
   const setInst = (e, m) => { e.m = m; for (const a of e.at) { a.o.setMatrixAt(a.i, m); a.o.instanceMatrix.needsUpdate = true; if (a.o.boundingSphere) a.o.boundingSphere = null; if (a.tile && !a.tile.pair && e.m0) a.tile.grow = Math.max(a.tile.grow || 0, Math.hypot(m.elements[12] - e.m0.elements[12], m.elements[14] - e.m0.elements[14])); } };
   const apply = ob => { // put every part, wall, light and collision box where the state says
-    ready(ob); const t = ob.t, D = ob.D = place(t).multiply(ob.inv), del = ob.del = !!t.del, none = () => new T.Matrix4().makeScale(0, 0, 0).setPosition(ob.x, 0, ob.z);
+    ready(ob); const low = !ob.car && !ob.t.del && !ob.t.y && (ob.src || moved(ob)) ? W.roadY(ob.t.x, ob.t.z) : 0, t = low ? { ...ob.t, y: low } : ob.t; if (ob.ramp) ob.ramp.low = low; /* put down on a road, it stands on the road */ const D = ob.D = place(t).multiply(ob.inv), del = ob.del = !!t.del, none = () => new T.Matrix4().makeScale(0, 0, 0).setPosition(ob.x, 0, ob.z);
     // shop signs and awnings keep their real height however tall the building gets, and only squash if it drops below them
     const F = ob.frontTop ? place({ ...t, sy: Math.min(1, ob.wallTop * t.sy / (ob.frontTop + .1)) }).multiply(ob.inv) : D;
     for (const e of ob.parts) {
-      if (e.gone && e.b) continue; /* a car somebody has driven off in */ e.gone = false; const m = del ? none() : (e.front ? F : D).clone().multiply(e.m0); setInst(e, m); if (e.twin) { e.twin.m0 = e.m0; setInst(e.twin, m); }
+      if (e.gone && e.b) continue; /* a car somebody has driven off in */ e.gone = false; const m = del ? none() : (e.front ? F : D).clone().multiply(e.m0); if (ob.car && !del) W.sit(m); setInst(e, m); if (e.twin) { e.twin.m0 = e.m0; setInst(e.twin, m); }
       if (ob.car) Object.assign(e, { x: del ? 1e6 : m.elements[12], z: m.elements[14], ry: t.ry - ob.ry + (e.ry0 ??= e.ry) });
       const li = e.list === W.lamps ? W.lamps.indexOf(e) : -1; if (li >= 0) { a3.set(1.7, 5.2, 0).applyMatrix4(m); e.x = del ? 1e6 : a3.x; e.z = a3.z; if (li < W.pools.instanceMatrix.count) { W.pools.setMatrixAt(li, del ? none() : W.mat4(a3.x, .06, a3.z)); W.pools.instanceMatrix.needsUpdate = true; } light(e.gi ?? li, del ? null : a3); }
     }
@@ -67,9 +67,9 @@ function cityEditor(W) {
   };
 
   // ---------- copies: each kind of part keeps a growing pool of spares ----------
-  const pools = new Map(); let spareGlow = 0;
+  let pools = new Map(), spareGlow = 0; const yardPools = new Map(), yardObs = []; // the building yard's copies are kept apart, so they can be hidden and are never listed or saved
   const poolAdd = (proto, e) => {
-    const make = cap => { let g = proto.geo; if (proto.attr) { g = g.clone(); g.setAttribute('iS', new T.InstancedBufferAttribute(new Float32Array(cap * 3), 3)); } const o = new T.InstancedMesh(g, proto.mat, cap); o.castShadow = proto.cast; o.receiveShadow = proto.recv; o.frustumCulled = false; scene.add(o); return o; };
+    const make = cap => { let g = proto.geo; if (proto.attr) { const was = g; g = new T.BufferGeometry(); for (const n in was.attributes) g.setAttribute(n, was.attributes[n]); if (was.index) g.setIndex(was.index); g.setAttribute('iS', new T.InstancedBufferAttribute(new Float32Array(cap * 3), 3)); } const o = new T.InstancedMesh(g, proto.mat, cap); o.castShadow = proto.cast; o.receiveShadow = proto.recv; if (proto.mat.userData?.shade) o.customDepthMaterial = proto.mat.userData.shade; o.frustumCulled = false; scene.add(o); return o; };
     let P = pools.get(proto); if (!P) pools.set(proto, P = { o: make(16), own: [], ats: [], n: 0, cap: 16 });
     if (P.n === P.cap) { // full: move into a mesh twice the size
       const was = P.o; P.cap *= 2; P.o = make(P.cap); P.o.instanceMatrix.array.set(was.instanceMatrix.array); if (was.instanceColor) { P.o.setColorAt(0, C(0)); P.o.instanceColor.array.set(was.instanceColor.array); } if (proto.attr) P.o.geometry.attributes.iS.array.set(was.geometry.attributes.iS.array);
@@ -98,6 +98,8 @@ function cityEditor(W) {
     for (const l of src.lights) { const i = nextGlow(W.glowG.attributes.sz.array[l.i], C(0).fromArray(W.glowG.attributes.color.array, l.i * 3)); W.glowG.attributes.position.setXYZ(i, l.p.x, l.p.y, l.p.z); ob.glows.push(i - W.lamps0); }
     objs.push(ob); byId.set(id, ob); claimMeshes(ob); apply(ob); return ob;
   };
+
+  const yardCopy = (src, id, t) => { const city = pools; pools = yardPools; try { const ob = copyOf(src, id, t); objs.splice(objs.lastIndexOf(ob), 1); byId.delete(id); yardObs.push(ob); return ob; } finally { pools = city; } };
 
   // ---------- saving: the artifact's own database, with a copy in this browser ----------
   const pack = ob => isChanged(ob) ? { n: ob.name, t: [ob.t.x, ob.t.y, ob.t.z, ob.t.ry, ob.t.sx, ob.t.sy, ob.t.sz].map(v => Math.round(v * 1e4) / 1e4), ...(ob.t.del ? { del: 1 } : {}), ...(ob.src ? { src: ob.src } : {}) } : null;
@@ -264,5 +266,5 @@ function cityEditor(W) {
   ed.open = () => { if (ed.on || !me.on) return; ed.opened = performance.now(); ed.on = true; W.open(); const sn = Math.sin(me.yaw), cs = Math.cos(me.yaw); fly.yaw = me.yaw; fly.pitch = -.35; fly.v.set(0, 0, 0); let back = 1; for (let d = 1; d <= 14; d += .5) { if (W.near(me.x + sn * d, me.z + cs * d).some(b => b.y1 > me.y + d * .9 && W.pushOut(b, me.x + sn * d, me.z + cs * d, .8))) break; back = d; } fly.to = new V3(me.x + sn * back, me.y + Math.max(6, back * .93), me.z + cs * back); $('toast').classList.remove('on'); // rise behind the character, but not into a building
     fly.at = new V3(me.x - sn * 6, me.y + 1, me.z - cs * 6); show(true); refresh(); };
   ed.close = () => { if (!ed.on) return; finish(); ed.on = false; ed.sel = []; ed.hover = ed.hot = null; for (const k in held) held[k] = false; show(false); W.close(); flush(); };
-  settle(); return Object.assign(ed, { objs, byId, apply, ready, pick, select, duplicate, remove, reset, lookAt, store, undo, redo, fly, handles, place, isChanged, sizeOf, bounds, stepUndo: BUTTONS.edundo, stepRedo: BUTTONS.edredo, setMode: mode });
+  settle(); return Object.assign(ed, { yardCopy, yardPools, yardObs, objs, byId, apply, ready, pick, select, duplicate, remove, reset, lookAt, store, undo, redo, fly, handles, place, isChanged, sizeOf, bounds, stepUndo: BUTTONS.edundo, stepRedo: BUTTONS.edredo, setMode: mode });
 }

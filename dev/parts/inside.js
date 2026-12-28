@@ -6,7 +6,12 @@ const roomO = (() => {
   const { w, d, h } = INSIDE, b = new Batch(), wall = '#d9d2c4', t = .2; b.box(0, -t, 0, w, t, d, '#8a7a66').box(0, h, 0, w, t, d, '#eeebe4'); for (const s of [-1, 1]) b.box(s * (w + t) / 2, 0, 0, t, h, d + 2 * t, wall).box(0, 0, s * (d + t) / 2, w, h, t, wall);
   frontDoor((a, y, f, W, H, D, c) => b.box(a, y, d / 2 - f, W, H, D, c)); const o = new T.Mesh(b.build(), propMat); o.matrixAutoUpdate = false; o.visible = false; scene.add(o); return o;
 })();
-const glowO = [0, 1].map(() => { const o = new T.Mesh(doorO.geometry, doorO.material.clone()); o.matrixAutoUpdate = false; o.renderOrder = 2; o.visible = false; scene.add(o); return o; }), GLOW = new T.Matrix4().makeScale(.8, .955, 1); // round the outside of the door, and round the inside
+const glowO = [0, 1].map(() => { const o = new T.Mesh(doorO.geometry, doorO.material.clone()); o.matrixAutoUpdate = false; o.renderOrder = 2; o.visible = false; scene.add(o); return o; }), GLOW = new T.Matrix4().makeScale(.8, .955, 1); // round the inside of the door
+const ARCHED = new T.Matrix4().makeScale((HOME?.stone?.w || STO.w) / STO.w, 1, 1); { // and an arched glow round the outside: brightest on the edge of the stone surround, fading outwards
+  const g = new T.BufferGeometry(), p = [], c = [], n = 20, R = [[.5, .35], [.6, 1], [.78, .55], [1.02, .18], [1.35, 0]], out = (i, r) => i < 0 ? [r, .1] : i > n ? [-r, .1] : [Math.cos(PI * i / n) * r, 2.12 + Math.sin(PI * i / n) * r], v = (q, a) => { p.push(q[0], q[1], 0); c.push(1, .72, .3, a); };
+  for (let i = -1; i <= n; i++) for (let k = 0; k < R.length - 1; k++) { const [r, a] = R[k], [s, b] = R[k + 1], A = out(i, r), B = out(i, s), D = out(i + 1, s), E = out(i + 1, r); v(A, a); v(B, b); v(D, b); v(A, a); v(D, b); v(E, a); }
+  g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 4)); const o = glowO[0], m = o.material; o.geometry = g; m.map = null; m.alphaMap = null; m.vertexColors = true; m.color.set('#fff'); m.needsUpdate = true; o.renderOrder = 2;
+}
 const inRoom = () => { const dx = me.x - HOME.x, dz = me.z - HOME.z, c = Math.cos(HOME.ry), s = Math.sin(HOME.ry); return Math.abs(me.y - INSIDE.y - 1.5) < 3 && Math.abs(dx * c - dz * s) < INSIDE.w / 2 + .5 && Math.abs(dx * s + dz * c) < INSIDE.d / 2 + .5; };
 const roomShut = () => { room.on = false; roomO.visible = glowO[1].visible = false; for (const b of room.solids) unsolid(b); room.solids = []; };
 const goIn = () => { // called while the screen is black
@@ -22,7 +27,7 @@ const doorUse = () => { // what E does here, if it's anything to do with the doo
 const insideTick = () => { // each frame, last thing before the picture is drawn
   if (room.on && !inRoom()) roomShut(); // fast travel, joining a game and so on
   const lit = (o, far, d) => { o.visible = far > d; if (o.visible) o.material.opacity = (.5 + .3 * smooth(0, 1, clamp((10 - d) / 7, 0, 1))) * (calm ? 1 : .88 + .12 * Math.sin(performance.now() / 700)); };
-  if (HOME) { const o = glowO[0], p = loc(HOME.x, HOME.z, HOME.ry, 0, DOORAT.b + .235); o.matrix.makeRotationY(HOME.ry).setPosition(p[0], 0, p[1]); if (HOME.D) o.matrix.premultiply(HOME.D); const e = o.matrix.elements, c = cam.position; lit(o, HOME.del || room.on ? 0 : 150, Math.hypot(c.x - e[12], c.y - e[13], c.z - e[14])); o.matrix.multiply(GLOW); }
+  if (HOME) { const o = glowO[0], p = loc(HOME.x, HOME.z, HOME.ry, 0, DOORAT.b + .06); o.matrix.makeRotationY(HOME.ry).setPosition(p[0], 0, p[1]); if (HOME.D) o.matrix.premultiply(HOME.D); const e = o.matrix.elements, c = cam.position; lit(o, HOME.del || room.on ? 0 : 150, Math.hypot(c.x - e[12], c.y - e[13], c.z - e[14])); o.matrix.multiply(ARCHED); }
   if (!room.on) return; const { x, z, ry } = HOME, p = loc(x, z, ry, 0, INSIDE.d / 2 - .235); glowO[1].matrix.makeRotationY(ry + PI).setPosition(p[0], INSIDE.y, p[1]).multiply(GLOW); lit(glowO[1], 99, Math.hypot(me.x - p[0], me.z - p[1]));
   sun.intensity = 0; hemi.color.set('#fff6e8'); hemi.groundColor.set('#a89c8c'); hemi.intensity = 1.7; bulbs.forEach((b, i) => { b.intensity = i ? 0 : 9; }); bulbs[0].position.set(x, INSIDE.y + INSIDE.h - .5, z); // the same light in here whatever the time is outside
 };

@@ -1,0 +1,4 @@
+(async () => { const r = riverview, wait = ms => new Promise(f => setTimeout(f, ms)), out = {}; r.net.name = 'Guesty'; const t0 = performance.now(); while (!r.net.guest) { if (!r.net.role) r.joinGame('127.0.0.1'); if (performance.now() - t0 > 45000) return { err: r.net.status }; await wait(400); }
+  const h = () => r.mates[0], N = V => V.body.material.userData.plate.value, until = async (s, f) => { const t = performance.now(); while (performance.now() - t < s * 1000) { if (f()) return true; await wait(20); } return false; };
+  await until(20, () => h()?.car); const id = h().car.uid; out.parked = N(h().car); await until(12, () => !h().car); await wait(1500); out.leftBehind = [...r.netV.values()].filter(V => V.uid === id).map(N);
+  await until(20, () => h().car && h().car.uid !== id); out.traffic = N(h().car); out.uid = h().car.uid; await wait(4000); out.cars = r.cars.map(c => c.pn); return out; })()

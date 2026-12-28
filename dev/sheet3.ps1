@@ -1,0 +1,3 @@
+# contact sheet, two across: powershell -File dev\sheet3.ps1 out name1,name2,...
+param($out,[string]$names) Add-Type -AssemblyName System.Drawing; $n=$names.Split(','); $o=New-Object Drawing.Bitmap 1880,(500*[math]::Ceiling($n.Count/2)); $g=[Drawing.Graphics]::FromImage($o); $g.InterpolationMode='HighQualityBicubic'; $i=0
+foreach($k in $n){ $b=[Drawing.Image]::FromFile("$PSScriptRoot\rv\$k.jpg"); $g.DrawImage($b,(940*($i%2)),(500*[math]::Floor($i/2)),936,498); $b.Dispose(); $i++ }; $o.Save("$PSScriptRoot\rv\$out.png")

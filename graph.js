@@ -30,6 +30,7 @@ function roadGraph(M) {
     n.arms.forEach((a, i) => { a.i = i; let trim = N > 1 ? 2 : 0; for (const side of [0, 1]) { const b = n.arms[(i + (side ? N - 1 : 1)) % N]; if (N < 2) continue; let th = side ? a.ang - b.ang : b.ang - a.ang; th = (th + Math.PI * 4) % (Math.PI * 2) || Math.PI * 2; const cut = (p, q) => th > 3.05 ? 0 : Math.max(0, Math.min(26, (q + p * Math.cos(th)) / Math.max(.2, Math.sin(th)))); trim = Math.max(trim, cut(a.e.hw, b.e.hw)); a.e.walk[a.dir][side] = Math.min(a.e.len * .45, cut(a.e.hw + 1.9, b.e.hw + 1.9)); } // side 0: clockwise neighbour on screen
       a.e.trim[a.dir] = Math.min(a.e.len * .42, trim + (N > 2 ? 3.4 : 0)); });
     n.signal = N > 2 && n.arms.filter(a => a.e.c === 1).length > 2; }
+  for (const [x, y, R, r] of M.rings || []) { const p = X([x, y]), n = nodes.reduce((a, b) => hyp(b.x - p[0], b.z - p[1]) < hyp(a.x - p[0], a.z - p[1]) ? b : a); n.ring = { R, r }; n.signal = false; } // roundabouts
   return { nodes, edges, at, lane };
 }
 if (typeof module !== 'undefined') module.exports = roadGraph;

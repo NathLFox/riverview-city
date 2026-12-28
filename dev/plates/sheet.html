@@ -1,0 +1,33 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Riverview number plates</title><meta name="claude:search" content="A sheet of British 1990s style number plate letters and numbers, A to Z and 0 to 9, with sample white front plates and yellow back plates at several sizes. Made for the Riverview game. Also called a licence plate font or lettering specimen."><style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#1c1e21);--ink:light-dark(#17181b,#eceae4);--dim:light-dark(#555a61,#a2a6ad)}:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}main{max-width:1080px;margin:auto;padding:32px 16px 56px}h1{font-size:30px;line-height:1.2;margin:0 0 6px}h2{font-size:20px;margin:40px 0 12px}p{margin:0 0 12px;color:var(--dim);max-width:65ch}canvas{display:block;max-width:100%;height:auto}
+.set{background:#f3f2ec;border-radius:8px;padding:20px}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px}.small{display:flex;flex-wrap:wrap;gap:20px;align-items:end}</style></head><body><main>
+<h1>Riverview number plates</h1><p>Our own letters, drawn to the old British plate sizes used in 1996: 79 mm tall, 57 mm wide, with 14 mm strokes. Not in the game yet.</p>
+<h2>Letters and numbers</h2><div class="set"><canvas id="az" role="img" aria-label="The letters A to Z and numbers 0 to 9"></canvas></div>
+<h2>Sample plates</h2><p>White on the front, yellow on the back. The first two are the plate from your bus photo; the rest are made up.</p><div class="row" id="pl"></div>
+<h2>From further away</h2><p>The same plate at smaller sizes, as you would see it down the street.</p><div class="small" id="sm"></div></main><script>
+// ---------- number plate letters, our own drawings to the pre-2001 British sizes in millimetres: 79 high, 57 wide, 14 strokes, 11 between letters, 33 between groups; no font file ----------
+// s: lines drawn 14 thick; f: solid shapes. Everything is trimmed to the letter's own 57 x 79 box. I and 1 are the same bar, O and 0 the same ring, as on real plates
+const PLATE = (() => {
+  const STEM = 'M7 0V79', RING = 'M23 7H34A16 16 0 0 1 50 23V56A16 16 0 0 1 34 72H23A16 16 0 0 1 7 56V23A16 16 0 0 1 23 7Z', BOWL = 'M7 7H33A17 17 0 0 1 33 41H7', SIX = 'M50 24V23A16 16 0 0 0 34 7H23A16 16 0 0 0 7 23V56A16 16 0 0 0 23 72H34A16 16 0 0 0 50 56V49A16 16 0 0 0 34 33H23A16 16 0 0 0 7 49';
+  const G = {
+    A: { f: ['M0 79L20.5 0H36.5L57 79H42L38.2 64H18.8L15 79ZM22 51H35L28.5 25Z'] }, B: { s: [STEM, 'M7 7H31.5A16 16 0 0 1 31.5 39H7', 'M31.5 39H33.5A16.5 16.5 0 0 1 33.5 72H7'] }, C: { s: ['M50 27V23A16 16 0 0 0 34 7H23A16 16 0 0 0 7 23V56A16 16 0 0 0 23 72H34A16 16 0 0 0 50 56V52'] },
+    D: { s: [STEM, 'M7 7H31A19 19 0 0 1 50 26V53A19 19 0 0 1 31 72H7'] }, E: { s: [STEM, 'M7 7H57', 'M7 39H50', 'M7 72H57'] }, F: { s: [STEM, 'M7 7H57', 'M7 40H48'] }, G: { s: ['M50 26V23A16 16 0 0 0 34 7H23A16 16 0 0 0 7 23V56A16 16 0 0 0 23 72H34A16 16 0 0 0 50 56V46H30'] },
+    H: { s: [STEM, 'M50 0V79', 'M7 39.5H50'] }, I: { w: 14, s: [STEM] }, J: { s: ['M50 0V56A16 16 0 0 1 34 72H23A16 16 0 0 1 7 56V50'] }, K: { s: [STEM, 'M9 48L50 -6', 'M25 32L52 86'] }, L: { s: ['M7 0V72H57'] },
+    M: { s: [STEM, 'M50 0V79'], f: ['M0 0H15.5L28.5 33L41.5 0H57L34.5 57H22.5Z'] }, N: { s: [STEM, 'M50 0V79'], f: ['M0 0H15L57 79H42Z'] }, O: { s: [RING] }, P: { s: [STEM, BOWL] }, Q: { s: [RING, 'M31 50L58 83'] }, R: { s: [STEM, BOWL], f: ['M23 42H39L57 79H41Z'] },
+    S: { s: ['M50 24V23A16 16 0 0 0 34 7H23A16 16 0 0 0 23 39H33.5A16.5 16.5 0 0 1 33.5 72H23A16 16 0 0 1 7 56V54'] }, T: { s: ['M0 7H57', 'M28.5 0V79'] }, U: { s: ['M7 0V56A16 16 0 0 0 23 72H34A16 16 0 0 0 50 56V0'] }, V: { f: ['M0 0H15L28.5 56L42 0H57L36 79H21Z'] },
+    W: { f: ['M0 0H13.5L18.5 48L23 16H34L38.5 48L43.5 0H57L46 79H33.5L28.5 45L23.5 79H11Z'] }, X: { f: ['M0 0H16.5L57 79H40.5Z', 'M40.5 0H57L16.5 79H0Z'] }, Y: { f: ['M0 0H16L28.5 29L41 0H57L35.5 46V79H21.5V46Z'] }, Z: { f: ['M0 0H57V13L18 65H57V79H0V66L39 14H0Z'] },
+    2: { s: ['M7 26V23A16 16 0 0 1 23 7H34A16 16 0 0 1 50 23C50 46 7 45 7 72H57'] }, 3: { s: ['M7 23A16 16 0 0 1 23 7H33A16 16 0 0 1 33 39H22', 'M33 39H33.5A16.5 16.5 0 0 1 33.5 72H23A16 16 0 0 1 7 56V55'] }, 4: { f: ['M30 0H46V48H57V62H46V79H32V62H0V49ZM32 20V48H15Z'] }, 5: { s: ['M53 7H12V33H32A18 19.5 0 0 1 32 72H23A16 16 0 0 1 7 56V55'] },
+    6: { s: [SIX] }, 7: { f: ['M0 0H57V13L29 79H13L41 14H0Z'] }, 8: { s: ['M24 7H33A16 16 0 0 1 33 39H24A16 16 0 0 1 24 7Z', 'M23.5 39H33.5A16.5 16.5 0 0 1 33.5 72H23.5A16.5 16.5 0 0 1 23.5 39Z'] }, 9: { turn: 6 } };
+  G[1] = G.I; G[0] = G.O; const wide = ch => ch === ' ' ? 22 : G[ch].w || 57, long = t => [...t].reduce((a, ch) => a + wide(ch) + 11, -11);
+  const letter = (g, ch) => { const q = G[ch]; g.save(); if (q.turn !== undefined) { g.translate(57, 79); g.rotate(Math.PI); letter(g, q.turn); g.restore(); return; } g.beginPath(); g.rect(0, 0, wide(ch), 79); g.clip(); g.lineWidth = 14; g.lineJoin = 'miter'; for (const p of q.s || []) g.stroke(new Path2D(p)); for (const p of q.f || []) g.fill(new Path2D(p), 'evenodd'); g.restore(); };
+  // a whole plate, 520 x 111 mm, drawn with its top left corner at 0, 0; scale the canvas first
+  const draw = (g, text, back) => { g.fillStyle = back ? '#f2c51d' : '#f3f2ec'; g.beginPath(); g.roundRect(0, 0, 520, 111, 8); g.fill(); g.fillStyle = g.strokeStyle = '#121214'; g.save(); g.translate((520 - long(text)) / 2, 16); for (const ch of text) { if (ch !== ' ') letter(g, ch); g.translate(wide(ch) + 11, 0); } g.restore(); };
+  return { G, letter, draw, long };
+})();
+
+const cv=(w,h,s,f,label)=>{const c=document.createElement('canvas');c.width=w*s;c.height=h*s;const g=c.getContext('2d');g.scale(s,s);f(g);if(label){c.setAttribute('role','img');c.setAttribute('aria-label',label)}return c};
+{const rows=['ABCDEFGHI','JKLMNOPQR','STUVWXYZ','0123456789'],W=10*57+9*20,c=document.getElementById('az');c.width=W*2;c.height=(4*79+3*30)*2;const g=c.getContext('2d');g.scale(2,2);g.fillStyle=g.strokeStyle='#121214';rows.forEach((r,j)=>[...r].forEach((ch,i)=>{g.save();g.translate(i*77+(PLATE.G[ch].w?21.5:0),j*109);PLATE.letter(g,ch);g.restore()}))}
+for(const [t,b] of [['K305 FYG',0],['K305 FYG',1],['N482 RVC',0],['M76 BWX',1],['P219 HJT',0],['L853 DSA',1]])document.getElementById('pl').append(cv(520,111,2,g=>PLATE.draw(g,t,b),t));
+for(const w of [200,120,80,50]){const c=cv(520,111,w*2/520,g=>PLATE.draw(g,'N482 RVC',1),'N482 RVC');c.style.width=w+'px';document.getElementById('sm').append(c)}
+</script></body></html>
