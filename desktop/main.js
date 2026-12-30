@@ -13,6 +13,10 @@ const readEdits = () => {
 };
 const writeEdits = all => { const f = editsFile(), tmp = f + '.tmp'; fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(tmp, JSON.stringify(all)); fs.renameSync(tmp, f); };
 ipcMain.handle('edits:load', () => readEdits());
+// shapes from the hitbox workshop, in a file of their own next to the edits
+const hitsFile = () => path.join(app.getPath('userData'), 'hitboxes.json'), readHits = () => { try { return JSON.parse(fs.readFileSync(hitsFile(), 'utf8')); } catch (_) { return {}; } };
+ipcMain.handle('hits:load', () => readHits());
+ipcMain.handle('hits:save', (_e, id, doc) => { if (!/^h[a-z0-9]{2,20}$/.test(id) || typeof doc?.id !== 'string') throw Error('bad id'); const f = hitsFile(); if (fs.existsSync(f)) { try { JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { fs.copyFileSync(f, f + '.damaged'); } } const all = readHits(); if (doc.gone) delete all[id]; else all[id] = doc; fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + '.tmp', JSON.stringify(all)); fs.renameSync(f + '.tmp', f); return all; });
 ipcMain.handle('edits:save', (_e, id, doc) => { if (!/^s\d+$/.test(id)) throw Error('bad id'); const all = readEdits(); all[id] = doc; writeEdits(all); return all; });
 
 const test = process.env.RV_SELFTEST; // a quick automatic check: starts the city, looks around, saves a picture and a report, quits
@@ -46,7 +50,7 @@ app.whenReady().then(() => {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false }
   });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  win.webContents.on('will-navigate', e => e.preventDefault());
+  win.webContents.on('will-navigate', (e, url) => { if (url !== win.webContents.getURL()) e.preventDefault(); }); // loading itself again is fine: that's how you change city
   win.webContents.on('before-input-event', (_e, i) => { if (i.type === 'keyDown' && i.key === 'F11') win.setFullScreen(!win.isFullScreen()); });
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
   if (test) selftest(win, test);
@@ -67,6 +71,7 @@ async function selftest(win, out) {
     step('edits'); report.claudeDb = await ev('claude.use("db").then(d=>!!d.collection("edits"))');
     await ev('claude.use("db").then(d=>d.collection("edits").doc("s99").set({items:{"test@0,0":{n:"Test",t:[0,0,0,0,1,1,1]}}}))');
     report.saveWorks = !!JSON.parse(fs.readFileSync(editsFile(), 'utf8')).s99;
+    await ev('claude.use("db").then(d=>d.collection("hitboxes").doc("hselftest").set({id:"selftest",body:"{}"}))'); report.hitsSave = !!readHits().hselftest; await ev('claude.use("db").then(d=>d.collection("hitboxes").doc("hselftest").set({id:"selftest",gone:1}))'); report.hitsGone = !readHits().hselftest;
     step('saved'); const fr = await ev('new Promise(r=>{let n=0;const t=performance.now();const f=()=>{if(++n<120)requestAnimationFrame(f);else r((performance.now()-t)/120)};requestAnimationFrame(f);setTimeout(()=>r(-n),10000)})'); // Windows doesn't ask a covered window for pictures, so don't wait for ever
     if (fr > 0) report.msPerFrame = Math.round(fr * 10) / 10; else { report.notDrawn = `only ${-fr} of 120 frames in 10 s`; report.window = { visible: win.isVisible(), focused: win.isFocused(), minimised: win.isMinimized() }; report.ticks = await ev('new Promise(r=>{const a=performance.now();let n=0;const i=setInterval(()=>{riverview.tick(1/60);if(++n===30){clearInterval(i);r(Math.round(performance.now()-a))}},1)})'); }
     if (process.env.RV_SCRIPT) { step('script'); report.script = await ev(fs.readFileSync(process.env.RV_SCRIPT, 'utf8')); } // a scenario to play out, for testing

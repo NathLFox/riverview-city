@@ -1,0 +1,5 @@
+// where in the stride the knee's turning speed jumps
+import fs from 'node:fs';const cut=(s,a,z)=>s.slice(s.indexOf(a),s.indexOf(z)),s=fs.readFileSync('city.js','utf8');
+const m=new Function('const PI=Math.PI,clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),lerp=(a,b,t)=>a+(b-a)*t,smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};'+cut(s,'const GAIT = {','const pm = {}, poses')+'return {gait,legSolve}')();
+for(const v of [1.4,1.8,5]){const g={},dt=1/240;for(let i=0;i<1500;i++)m.gait(g,v,dt,.84);const h=[];for(let i=0;i<Math.round(1/(g.F*dt));i++){m.gait(g,v,dt,.84);const f=g.legs[0],q=m.legSolve(.84,f.reach,g.pel-f.y);h.push([g.ph,q[1]*57.3,f.tip*57.3,f.reach,f.y,g.pel])}
+const j=h.map((x,i)=>[x[0],i<2?0:(x[1]-2*h[i-1][1]+h[i-2][1])/dt]).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,6);console.log(v,j.map(x=>x[0].toFixed(3)+':'+Math.round(x[1])).join('  '));for(let k=0;k<20;k++){const x=h.reduce((a,b)=>Math.abs(b[0]-k/20)<Math.abs(a[0]-k/20)?b:a);console.log('  ',x.map(n=>n.toFixed(2)).join(' '))}}

@@ -1,5 +1,5 @@
 // number plates between players: Hosty nicks a parked car, then one from the traffic; Guesty reads the plates they see
 (async () => { const r = riverview, m = r.me, wait = ms => new Promise(f => setTimeout(f, ms)); r.net.name = 'Hosty'; await r.hostGame(); const t0 = performance.now(); while (!r.mates.length) { if (performance.now() - t0 > 45000) return { err: 'nobody' }; await wait(100); }
-  const N = () => m.car.body.material.userData.plate.value, out = {}, p = r.parked.filter(p => !p.gone && p.k === 11).sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0]; Object.assign(m, { x: p.x + 2, z: p.z + 2 }); await wait(1500);
+  const N = () => m.car.body.material.userData.plate.value.x, out = {}, p = r.parked.filter(p => !p.gone && p.k === 11).sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0]; Object.assign(m, { x: p.x + 2, z: p.z + 2 }); await wait(1500);
   r.getIn({ V: p, from: 'parked' }); out.parked = N(); await wait(6000); r.getOut(true); await wait(4000);
   const c = r.cars.filter(c => c.k !== 2).sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0]; out.was = c.pn; r.getIn({ V: c, from: 'traffic' }); out.traffic = N(); out.uid = r.uidOf(m.car); await wait(7000); out.cars = r.cars.map(c => c.pn); return out; })()

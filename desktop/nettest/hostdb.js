@@ -1,0 +1,1 @@
+(async()=>{const r=riverview,L=[],wait=ms=>new Promise(f=>setTimeout(f,ms)),t0=performance.now();r.net.name='Hosty';await r.hostGame();for(let i=0;i<14;i++){L.push([Math.round((performance.now()-t0)/1000),r.net.role,r.net.status,r.net.port,r.net.peers.size,r.mates.length,document.visibilityState]);await wait(2500)}return L})()

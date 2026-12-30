@@ -2,7 +2,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('rvDesk', {
   sendLap: o => ipcRenderer.invoke('laps:send', o),
   loadEdits: () => ipcRenderer.invoke('edits:load'),
-  saveEdit: (id, doc) => ipcRenderer.invoke('edits:save', id, doc)
+  saveEdit: (id, doc) => ipcRenderer.invoke('edits:save', id, doc),
+  loadHits: () => ipcRenderer.invoke('hits:load'),
+  saveHit: (id, doc) => ipcRenderer.invoke('hits:save', id, doc)
 });
 // playing together: hosting runs a small server in the app; guests connect with an ordinary WebSocket
 const hand = { join: null, msg: null, leave: null };

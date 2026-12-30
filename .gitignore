@@ -24,3 +24,5 @@ desktop/*-before-*
 dev/aroad/*.png
 dev/aroad/plan.html
 dev/aroad/crop.ps1
+# self-test output
+desktop/selftest-out.*

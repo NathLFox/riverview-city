@@ -279,12 +279,12 @@ fix("raceOn = true; own(4711", `const DOORAT = { x: 535.5, z: -177.8, ob: null, 
 };
 { const far = o => Math.hypot(o.x - DOORAT.x, o.z - DOORAT.z), ob = DOORAT.ob = objs.filter(o => o.name === 'Branschurch building' && o.solids.length && far(o) < 8).sort((a, b) => far(a) - far(b))[0] || null; if (ob) { const was = making; making = ob; DOORAT.b = ob.solids[0].d; if (!ob.stone) frontDoor((a, y, f, w, h, d, c) => LB(ob.x, ob.z, ob.ry, a, y, DOORAT.b + f, w, h, d, c)); making = was; } }
 raceOn = true; own(4711`);
-fix('// ---------- main loop ----------', fs.readFileSync('dev/parts/inside.js', 'utf8') + '// ---------- main loop ----------');
+fix('// ---------- main loop ----------', fs.readFileSync('dev/parts/inside.js', 'utf8') + fs.readFileSync('dev/parts/depot.js', 'utf8') + '// ---------- main loop ----------');
 fix("const r = ride(), take = r &&", "const dr = doorUse(); if (dr || room.on) return dr; const r = ride(), take = r &&"); fix('if (!blind) { rollWheels(dt, still);', 'insideTick(); if (!blind) { rollWheels(dt, still);');
 fix("if (me.car) return say('Get out first'); me.fly = !me.fly;", "if (me.car) return say('Get out first'); if (room.on) return say('Go outside first'); me.fly = !me.fly;"); fix('({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch', '({ ...(p => ({ x: p.x, y: p.y, z: p.z }))(room.on ? homeAt(0, DOORAT.b + 1.2) : me), yaw: me.yaw, pitch');
-fix('trialMini(); whoMini();', 'trialMini(); homeMini(); whoMini();'); fix('MINI, mini, REGRID,', 'MINI, mini, INSIDE, room, HOME, DOORAT, homeAt, goIn, goOut, doorUse, roomO, glowO, REGRID,');
+fix('trialMini(); whoMini();', 'trialMini(); homeMini(); whoMini();'); fix('MINI, mini, REGRID,', 'MINI, mini, INSIDE, room, DEPOT, depotAt, depotIs, HOMES, SHEDAT, get HOME() { return HOME; }, DOORAT, homeAt, goIn, goOut, doorUse, get roomO() { return HM?.room; }, REGRID,');
 // focusing on vehicles, not only people (look.js)
-fix('// ---------- hand to hand: fists', fs.readFileSync('dev/parts/look.js', 'utf8') + '// ---------- hand to hand: fists');
+fix('// ---------- hand to hand: fists', fs.readFileSync('dev/parts/logos.js', 'utf8') + fs.readFileSync('dev/parts/look.js', 'utf8') + '// ---------- hand to hand: fists');
 fix('const LOCK = { near: 12,', 'const LOCK = { ride: 9, near: 12,'); fix('// metres to catch and to lose someone,', '// metres to catch a vehicle (0: never), to catch and to lose someone,');
 fix('lockFar = p => { const q', 'lockFar = p => { if (p.ride) return rideNear(p.ride).far; const q'); fix('near(x, z).some(b => (b.w > .5 || b.d > .5) && b.y0 < y && b.y1 > y && pushOut(b, x, z, 0))) return false; } return true; };', 'near(x, z).some(b => b !== p.ride?.b && (b.w > .5 || b.d > .5) && b.y0 < y && b.y1 > y && pushOut(b, x, z, 0))) return false; } return true; };');
 fix('const lockable = p => p !== lk.p && lockFar(p) < LOCK.near &&', 'const lockable = p => p !== lk.p && !(p.ride && p.ride === lk.p?.ride) && lockFar(p) < (p.ride ? LOCK.ride : LOCK.near) &&');
@@ -304,7 +304,7 @@ fix("+ stick.x; const L = Math.hypot(f, s); if (L > 1) { f /= L; s /= L; }\n  co
 fix('MINI, mini, INSIDE,', 'MINI, mini, rideFacts, rideNear, INSIDE,');
 { let h = fs.readFileSync('index.html', 'utf8'); const put = (a, b) => { if (h.split(a).length !== 2) throw Error('p36: look: ' + a.slice(0, 80)); h = h.replace(a, () => b); };
   put('<i id="lockon" hidden></i>', '<i id="lockon" hidden></i><div id="about" hidden></div>'); put('Hold to lock on to someone', 'Hold to focus on a person or vehicle');
-  put('#lockon{position:fixed', '#about{position:fixed;left:0;top:0;padding:6px 12px 7px;border-radius:7px;background:#14161ac7;color:#fff;font:600 14px/1.25 "Barlow",Arial,sans-serif;text-align:center;white-space:nowrap;pointer-events:none}#about[hidden]{display:none}#about b{display:block;font:700 20px/1.15 "Barlow Condensed","Arial Narrow",Arial}#about span{display:block}#lockon{position:fixed'); fs.writeFileSync('index.html', h); }
+  put('#lockon{position:fixed', '#about{position:fixed;left:0;top:0;padding:6px 10px 7px 8px;border-radius:7px;background:#0b0c0ed9;color:#fff;font:700 15px/1.27 "Barlow",Arial,sans-serif;text-align:left;white-space:nowrap;pointer-events:none}#about[hidden]{display:none}#about b{display:flex;align-items:center;gap:7px;margin-bottom:3px;font:700 18px/1.2 "Barlow",Arial,sans-serif}#about img{display:block;flex:none}#about span{display:block}#lockon{position:fixed'); fs.writeFileSync('index.html', h); }
 // parked cars up on the kerb (kerb.js)
 fix("c: pick(CARC), x: q[0], z: q[1], ry }; p.b =", "c: pick(CARC), x: q[0], z: q[1], ry, kerb: [-q[4], -q[5]] }; p.b =");
 fix("KIND.forEach((K, k) => k !== 2 && chunk(", fs.readFileSync('dev/parts/kerb.js', 'utf8') + "KIND.forEach((K, k) => k !== 2 && chunk("); fix('MINI, mini, rideFacts,', 'MINI, mini, KERB, rideFacts,');
@@ -362,16 +362,16 @@ fix("const skyU = { uN: U.night,", "const skyG = { value: 0 }, skyU = { g: skyG,
 fix("varying vec3 d;uniform float uN,t;uniform vec3 top,hor,sd,sc;", "varying vec3 d;uniform float uN,t,g;uniform vec3 top,hor,sd,sc;");
 fix("c=mix(c,mix(cc,top*1.7+.01,uN),cl*.8);", "c=mix(c,mix(cc,top*1.7+.01,uN),cl*.8);\nif(g>0.){vec2 o=v.xz/(y+.2);float a=fb(o*.8+t*.007),b=fb(o*2.1-t*.011+a*1.4);vec3 oc=mix(hor,top,smoothstep(0.,.5,y));oc*=mix(1.,.72+.56*smoothstep(.22,.74,a*.62+b*.38),smoothstep(0.,.2,y));oc+=hor*pow(s,5.)*.14*(1.-uN);c=mix(c,oc,g);} // one unbroken lid of cloud, a little brighter where the sun is behind it");
 fix("varying vec3 w;uniform float uN,t;", "varying vec3 w;uniform float uN,t,g;"); fix("vec3(.006,.016,.035),uN);vec3 c=", "vec3(.006,.016,.035),uN);deep=mix(deep,vec3(.05,.068,.07),g*.85*(1.-uN));vec3 c="); // slate grey water
-fix("$('bstill').setAttribute('aria-pressed', timeStill()); };", "$('bstill').setAttribute('aria-pressed', timeStill()); wxUI(); };"); fix("$('bstill').onclick = () => { if (net.guest) return;", "SKIES.forEach((_, i) => $('bwx' + i).onclick = () => { if (net.guest) return; wx.kind = i; wxUI(); }); $('bstill').onclick = () => { if (net.guest) return;");
-fix("hs: timeHeld || ed.on ? 1 : 0,", "hs: timeHeld || ed.on ? 1 : 0, wx: wx.kind,"); fix("if (!!o.hs !== !!net.still) { net.still = !!o.hs; optTime(); }", "if (!!o.hs !== !!net.still || (o.wx | 0) !== (net.sky || 0)) { net.still = !!o.hs; net.sky = clamp(o.wx | 0, 0, 2); optTime(); }");
+fix("$('bstill').setAttribute('aria-pressed', timeStill()); };", "$('bstill').setAttribute('aria-pressed', timeStill()); wxUI(); };"); fix("$('bstill').onclick = () => { if (net.guest) return;", "SKIES.forEach((_, i) => $('bwx' + i).onclick = () => { if (net.guest) return; wxHold(i); }); $('bwxn').onclick = () => { if (!net.guest) wxHold(null); }; $('bstill').onclick = () => { if (net.guest) return;");
+fix("hs: timeHeld || ed.on ? 1 : 0,", "hs: timeHeld || ed.on ? 1 : 0, wx: wx.kind, wa: wx.auto ? 1 : 0,"); fix("if (!!o.hs !== !!net.still) { net.still = !!o.hs; optTime(); }", "if (!!o.hs !== !!net.still || (o.wx | 0) !== (net.sky || 0) || !!o.wa !== !!net.skyAuto) { net.still = !!o.hs; net.skyAuto = !!o.wa; net.sky = clamp(o.wx | 0, 0, 2); optTime(); }");
 fix("sun.intensity = 0; hemi.color.set('#fff6e8');", "scene.fog.density = .00085; sun.intensity = 0; hemi.color.set('#fff6e8');"); // indoors the weather stays outside
 fix("const layer = (b, map, order) => { const m = add(b.build(), lam({ map, depthFunc: T.AlwaysDepth }), false);", fs.readFileSync('dev/parts/wet.js', 'utf8') + "const layer = (b, map, order) => { const m = add(b.build(), wetten(lam({ map, depthFunc: T.AlwaysDepth }), map === grassT || map === roughT || map === dirtT), false);");
 fix("add(road.build(), lam({ map: asphalt, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), false)", "add(road.build(), wetten(lam({ map: asphalt, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })), false)");
 fix("// ---------- main loop ----------", fs.readFileSync('dev/parts/rain.js', 'utf8') + "\n// ---------- main loop ----------"); fix("  insideTick(); if (!blind) {", "  insideTick(); rainHear(); if (!blind) { rainTick(dt);");
 fix("v.sf.frequency.setTargetAtTime((420 + sp * 45) * bend * dull, t, k); v.sg.gain.setTargetAtTime(EARS.road * big", "v.sf.frequency.setTargetAtTime((420 + sp * 45) * (1 + 1.1 * wx.wet) * bend * dull, t, k); v.sg.gain.setTargetAtTime(EARS.road * (1 + .5 * wx.wet) * big"); // tyres hiss on a wet road
-fix('REGS, regsFor,', 'rainHear, RAIN, rain, rainU, wetU, cover, coverUp, covered, pourNow: () => pour, wxKind, wxNow, bulbs, WX, wx, wxLight, scene, sun, hemi, REGS, regsFor,');
+fix('REGS, regsFor,', 'rainHear, RAIN, rain, rainU, wetU, cover, coverUp, covered, pourNow: () => pour, wxKind, wxNow, wxNext, wxHold, wxSpell, wxTick, WXN, bulbs, WX, wx, wxLight, scene, sun, hemi, REGS, regsFor,');
 { let h = fs.readFileSync('index.html', 'utf8'); const put = (a, b) => { if (h.split(a).length !== 2) throw Error('p36: weather: ' + a.slice(0, 80)); h = h.replace(a, () => b); };
-  put('<p id="timeh" hidden>Whoever is hosting sets the time.</p>', '<p id="timeh" hidden>Whoever is hosting sets the time and the weather.</p>\n<div class="opt"><span>Weather</span><b id="wxp">Clear</b></div><div class="row"><button id="bwx0" aria-pressed="true">Clear</button><button id="bwx1" aria-pressed="false">Overcast</button><button id="bwx2" aria-pressed="false">Rain</button></div>');
+  put('<p id="timeh" hidden>Whoever is hosting sets the time.</p>', '<p id="timeh" hidden>Whoever is hosting sets the time and the weather.</p>\n<div class="opt"><span>Weather</span><b id="wxp">Clear</b></div><div class="row wxr"><button id="bwxn" aria-pressed="true">Natural</button><button id="bwx0" aria-pressed="false">Clear</button><button id="bwx1" aria-pressed="false">Overcast</button><button id="bwx2" aria-pressed="false">Rain</button></div>');
   put('#bsnd,#bstill{', '[id^=bwx]{flex:1;padding-inline:6px}[id^=bwx]:disabled{opacity:.45;cursor:default}#bsnd,#bstill{'); put('#opts #bstill[aria-pressed=true]{', '#opts #bstill[aria-pressed=true],#opts [id^=bwx][aria-pressed=true]{'); put('Options: volume, time of day, field of view', 'Options: volume, time of day, weather, field of view'); fs.writeFileSync('index.html', h); }
 // the building yard (yard.js): one of each kind of building, far to the south of everything
 fix("const dry = (x, z) => (at(x, z) & (LAND | ROAD)) !== 0;", "const YARD = { x0: -260, x1: 460, z: 7500, hw: 6, path: 3.5, lawn: 4, gap: 9 }, inYard = z => z > 5000; // hw: half the road; path: the pavement; lawn: from there to the front of the building\nconst dry = (x, z) => inYard(z) || (at(x, z) & (LAND | ROAD)) !== 0;");
@@ -410,7 +410,37 @@ fix('d = [e[8] * SEMI.d / 2, e[10] * SEMI.d / 2]', 'd = [e[8] * (H.d || SEMI.d) 
 fix("d[1] * j]), '#5d4742'); }", "d[1] * j]), H.map || '#5d4742'); }"); // the centre stays dark on the small map
 // kerbs: the road a couple of inches lower than the pavement (2026-12-26)
 (await import('./road-patches.mjs')).default(fix); (await import('./ring-patches.mjs')).default(fix); (await import('./aroad-patches.mjs')).default(fix, () => s);
+// people as proper figures (people.js, 2026-12-28)
+(await import('./people-patches.mjs')).default(fix, () => s, v => { s = v; });
+(await import('./looks-patches.mjs')).default(fix); // choosing how you look
+(await import('./walk-patches.mjs')).default(fix, () => s, v => { s = v; });
+(await import('./alarm-patches.mjs')).default(fix, () => s, v => { s = v; });
+(await import('./police-patches.mjs')).default(fix, () => s, v => { s = v; });
+(await import('./dirt-patches.mjs')).default(fix);
+(await import('./react-patches.mjs')).default(fix); // everyday reactions
+(await import('./calls-patches.mjs')).default(fix); // calling the police
+(await import('./fuzz-patches.mjs')).default(fix); // and the police turning up
+(await import('./snatch-patches.mjs')).default(fix); // their fast car
+(await import('./haul-patches.mjs')).default(fix); // dragging drivers out of their cars
+fix("PITS.ry + PI / 2, k, shade(k, i)); });", "PITS.ry + PI / 2, k, k === 5 ? '#f4650f' : shade(k, i)); });"); // the Kiji Ultra in the pits is orange
+(await import('./dive-patches.mjs')).default(fix); // diving out of a moving one
+(await import('./fall-patches.mjs')).default(fix); // when you go into free fall
+(await import('./tackle-patches.mjs')).default(fix); // officers take you to the ground
+(await import('./knock-patches.mjs')).default(fix, () => s); // signs you can knock over
+(await import('./way-patches.mjs')).default(fix); // getting out of the way of the police
+(await import('./prompts-patches.mjs')).default(fix); // button prompts by the small map
+(await import('./town-patches.mjs')).default(fix, () => s); // the second city, Crownford
+(await import('./bigmap-patches.mjs')).default(fix, () => s); // the big map zooms and scrolls
+(await import('./cull-patches.mjs')).default(fix, () => s); // Fairfax: draw less
+(await import('./skid-patches.mjs')).default(fix, () => s); // tyre marks and mud
+(await import('./cover-patches.mjs')).default(fix, () => s); // taking cover
+(await import('./sprint-patches.mjs')).default(fix); // sprinting and stamina
+(await import('./gun-patches.mjs')).default(fix); // the pistol
+(await import('./debug-patches.mjs')).default(fix); // seeing the hitboxes
+(await import('./hitedit-patches.mjs')).default(fix); // the hitbox workshop
+(await import('./hulls-patches.mjs')).default(fix); // hitboxes baked in from it
+fix("const camBlocked = (x, y, z) => y < .3 || near(x, z).some(b => (b.w", "const camBlocked = (x, y, z) => y < .3 || near(x, z).some(b => !b.thin && (b.w"); fix('const mini = (dt = 0) => { ', 'const mini = (dt = 0) => { if (room.on && HM.shed) return depotMini(); '); fix("const q = pushOut(b, p.x, p.z, r); if (!q) continue; if ((p.y - r > b.y1 - .25 || o.y - r > b.y1 - .05) && pushOut(b, p.x, p.z, 0)) ragTop(p, o, b.y1 + r); else ragSide(p, o, q[0], q[1]); }", "const q = pushOut(b, p.x, p.z, r); if (!q) continue; if (pushOut(b, p.x, p.z, .001)) { /* over it or in it, not beside it */ const thin = b.y1 - b.y0 < 1, mid = (b.y0 + b.y1) / 2; if (thin ? o.y > mid : p.y - r > b.y1 - .25 || o.y - r > b.y1 - .05) { ragTop(p, o, b.y1 + r); continue; } if (thin || p.y < b.y0 || o.y + r < b.y0 + .05) { p.y = b.y0 - r; o.y = Math.max(o.y, p.y); continue; } /* a floor overhead */ } ragSide(p, o, q[0], q[1]); }"); /* bodies land on floors and roofs instead of being shot out of the side */ fix("const g = floorAt(p.x, p.z, p.y + .2); if (p.y - r < g + .003) { /* resting", "let lid = p.y + .2; for (const b of near(p.x, p.z)) if (b.y1 - b.y0 < 1 && p.y < (b.y0 + b.y1) / 2 && b.y1 - .46 < lid && pushOut(b, p.x, p.z, .001)) lid = b.y1 - .46; /* never pulled up through a thin floor overhead */ const g = floorAt(p.x, p.z, lid); if (p.y - r < g + .003) { /* resting"); // the warehouse interior (depot.js): railings don't stop the camera, and the small map shows its floors
 // the names the user chose for the vehicles (2026-12-23); the patches above still use the old ones
 for (const [a, b] of [['Dagenham Escort', 'Graft Convoy'], ['Dagenham Fiesta', 'Graft Festival'], ['Dagenham Transit', 'Graft Mover'], ['Luton Vectra', 'Luton Vector'], ['Luton Astra', 'Luton Astro'], ['Luton Combo', 'Luton Double'], ['Cavallo GT', 'Ponce Jabber'], ['Toro Furioso', 'Jasmine Fable'], ['Kestrel V12', 'Kiji Ultra'], ['Merlin LM', 'Merlin M1'], ['Grove FW18', 'Johnsons FW18']]) { if (!s.includes("'" + a + "'")) throw Error('p36: no vehicle called ' + a); s = s.split(a).join(b); }
-{ const h = (await import('node:crypto')).createHash('sha256').update(s + fs.readFileSync('map.js', 'utf8') + fs.readFileSync('editor.js', 'utf8')).digest('hex').slice(0, 12); fix('%%BUILD%%', h); } // both players need the same build
+{ const h = (await import('node:crypto')).createHash('sha256').update(s + fs.readFileSync('map.js', 'utf8') + fs.readFileSync('town.js', 'utf8') + fs.readFileSync('graph.js', 'utf8') + fs.readFileSync('editor.js', 'utf8')).digest('hex').slice(0, 12); fix('%%BUILD%%', h); } // both players need the same build
 fs.writeFileSync('city.js', s); console.log('p36: other players and playing together added');

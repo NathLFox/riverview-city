@@ -1,0 +1,5 @@
+// what a city costs: shootrv.mjs size
+export default async ({ ev }) => {
+  console.log('SIZE', await ev(`(()=>{const r=riverview,o={};const seen=new Set(),by={};r.scene.traverse(q=>{const G=q.geometry;if(!G||seen.has(G))return;seen.add(G);let b=0;for(const k in G.attributes)b+=G.attributes[k].array?.byteLength||0;const t=(G.index?G.index.count:G.attributes.position?.count||0)/3,K=(q.isInstancedMesh?'inst ':'mesh ')+(q.material.name||q.material.type)+' #'+(q.material.id??'')+' '+Object.keys(G.attributes).join();const e=by[K]||(by[K]={n:0,mb:0,tri:0,big:0});e.n++;e.mb+=b/1e6;e.tri+=t;e.big=Math.max(e.big,t)});o.by=Object.entries(by).sort((a,b)=>b[1].mb-a[1].mb).slice(0,14).map(([k,e])=>k+' | n '+e.n+' mb '+Math.round(e.mb)+' tri '+Math.round(e.tri)+' biggest '+Math.round(e.big));
+  const v={};for(const q of r.objs){let n=0;for(const l of q.verts||[])n+=(l.z-l.a)/9;const e=v[q.name]||(v[q.name]={n:0,t:0});e.n++;e.t+=n;}o.kinds=Object.entries(v).sort((a,b)=>b[1].t-a[1].t).slice(0,16).map(([k,e])=>k+' '+e.n+' total '+Math.round(e.t)+' each '+Math.round(e.t/e.n));return JSON.stringify(o,null,1)})()`));
+};

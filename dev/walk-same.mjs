@@ -1,0 +1,5 @@
+import fs from 'node:fs';
+const cut=(s,a,z)=>s.slice(s.indexOf(a),s.indexOf(z)),load=f=>new Function('const PI=Math.PI,clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),lerp=(a,b,t)=>a+(b-a)*t,smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};'+cut(fs.readFileSync(f,'utf8'),'const GAIT = {','const pm = {}, poses')+'return {gait,legSolve,armSwing,armBend,trunkTwist}')();
+const A=load('dev/backups/2026-12-28-before-run/city.js'),B=load('city.js');let worst=0,n=0;
+for(const L of [.84,.861])for(const box of [0,.5,1])for(const top of [.3,.8,1.4,1.8,2.1]){const a={box},b={box};for(let i=0;i<2000;i++){const v=top*(i<200?i/200:i>1700?(2000-i)/300:1);A.gait(a,v,1/60,L);B.gait(b,v,1/60,L);const row=(m,g)=>[g.pel,g.rest,g.ph,m.trunkTwist(g),...g.legs.flatMap((f,k)=>[f.reach,f.y,f.tip,f.toe,...m.legSolve(L,f.reach,g.pel-f.y,g.amp),m.armSwing(g,k),m.armBend(g,k)])],x=row(A,a),y=row(B,b);x.forEach((v,k)=>{worst=Math.max(worst,Math.abs(v-y[k]));n++})}}
+console.log('walk compared',n,'numbers, biggest difference',worst);

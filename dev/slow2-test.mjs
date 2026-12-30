@@ -1,0 +1,6 @@
+// one slow riser, second by second: shootrv.mjs slow2
+export default async ({ ev, snap }) => { console.log(await ev(`(()=>{const r=riverview,m=r.me,draw=r.gl.render,R=n=>Math.round(n*100)/100;r.gl.render=()=>{};r.time(13);let out=[];
+for(let k=0;k<40&&!out.length;k++){const h=[8,20][k%2];r.free();if(m.rag)r.ragEnd();r.person(true);const run=k%3*3,yaw=k*.7;Object.assign(m,{x:r.X(265),z:r.Z(460),y:h,yaw,vx:-Math.sin(yaw)*run,vz:-Math.cos(yaw)*run,vy:0,ground:false,fly:false,ragNext:null,cy:h+1.68,face:yaw+Math.PI});for(const q of r.peds)if(Math.hypot(q.x-m.x,q.z-m.z)<30){q.rag=null;q.x+=400}
+const l=[];let t=0;while(t<9){r.tick(1/60);t+=1/60;const G=m.rag;if(G&&G.up!==undefined)break;if(!G&&t>1)break;if(G&&Math.round(t*60)%30===0){const v=G.p.map((p,i)=>p.distanceTo(G.o[i])*120);l.push([R(t),'hip '+[G.p[0].x-r.X(265),G.p[0].y,G.p[0].z-r.Z(460)].map(R),'v '+v.map(x=>x.toFixed(1)).join(' '),'down '+G.down,'lain '+R(G.lain||0),'near '+r.near(G.p[0].x,G.p[0].z).length].join(' | '))}}
+if(t>=9){out=[k+' h'+h,...l,'joints '+m.rag.p.map(p=>[p.x-m.rag.p[0].x,p.y,p.z-m.rag.p[0].z].map(R)).join(' / ')]}}
+r.gl.render=draw;self.requestAnimationFrame=()=>0;r.gl.render(r.scene,r.cam);return out.join('\\n')||'none'})()`)); await snap('slow2'); };

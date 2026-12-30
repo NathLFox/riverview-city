@@ -1,0 +1,5 @@
+// close-ups of the villages from plan.svg: node dev/town/zoom.mjs [plan.svg] [out.png]
+import fs from 'node:fs'; import path from 'node:path'; import { spawnSync } from 'node:child_process';
+const src = process.argv[2] || 'dev/town/plan.svg', out = path.resolve(process.argv[3] || 'dev/rv/villages.png'), s = fs.readFileSync(src, 'utf8').replace(/<svg[^>]*>/, '').replace('</svg>', ''), P = JSON.parse(fs.readFileSync(process.argv[4] || 'dev/town/plan.json')), V = P.villages, names = P.places.slice(16);
+const h = '<body style="margin:0;display:grid;grid-template-columns:repeat(4,400px);font:18px Arial">' + V.map(([x, y], i) => `<div style="position:relative"><svg width="400" height="400" viewBox="${x - 210} ${y - 210} 420 420">${s}</svg><b style="position:absolute;left:6px;top:4px;background:#fff">${names[i]?.[0]}</b></div>`).join('');
+fs.writeFileSync('dev/rv/zoom.html', h); spawnSync('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', ['--headless=new', '--user-data-dir=' + path.resolve('dev/rv/profplan'), '--hide-scrollbars', '--window-size=1600,800', '--screenshot=' + out, 'file:///' + path.resolve('dev/rv/zoom.html').replaceAll('\\', '/')]);

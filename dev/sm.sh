@@ -1,0 +1,1 @@
+grep -oE 'EVAL .*|EXC .*|at [a-zA-Z.]+ \(.*city.js:[0-9:]+|RUN [0-9]+|"(vt|firstHit|hits|fromCops|copBumps|copLost|wreckedAt|lasted|copSpeed|copGap)":[0-9.-]+|"end":"[a-z ]*"' | sed 's/http.*city/city/' | tr '\n' ' ' | sed 's/RUN/\nRUN/g;s/EVAL/\nEVAL/g;s/EXC/\nEXC/g'; echo

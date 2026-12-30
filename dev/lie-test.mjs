@@ -1,0 +1,3 @@
+// how the body lies once it has settled: shootrv.mjs lie
+export default async ({ ev, snap }) => { await ev('self.requestAnimationFrame=()=>0;self.D0=riverview.gl.render;riverview.time(13);1');
+  for (let i = 0; i < 8; i++) { await ev(`(()=>{const r=riverview,m=r.me;r.free();if(m.rag)r.ragEnd();r.person(true);r.gl.render=()=>{};const h=5+${i}*3;Object.assign(m,{x:r.X(265)+${i}*3,z:r.Z(460),y:h,yaw:${i},vx:2,vz:1,vy:0,ground:false,fly:false,ragNext:null,cy:h+1.68});let n=0;while(n++<900){r.tick(1/60);const G=m.rag;if(G&&(G.still>.6||G.up!==undefined))break}const p=m.rag?m.rag.p[0]:m;r.view(p.x+1.3,1.7,p.z+1.5,p.x,.2,p.z);r.tick(1e-5);r.hero.visible=true;r.gl.render=D0;r.gl.render(r.scene,r.cam)})()`); await snap('lie' + i); } };

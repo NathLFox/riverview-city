@@ -1,0 +1,1 @@
+(async()=>{const r=riverview,o={city:r.CITY,store:localStorage.getItem('rv-city')};await r.hostGame();await new Promise(f=>setTimeout(f,2500));o.status=r.net.status;o.role=r.net.role;o.host=!!r.net.host;return o})()

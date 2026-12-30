@@ -1,0 +1,3 @@
+#!/bin/bash
+# several sets of shootrv checks, one after another, without rebuilding: dev/reg.sh out.txt "set a" "set b" ...
+cd /c/Users/NathL/riverview-city; o=$1; shift; : > $o; for s in "$@"; do echo "== $s" >> $o; timeout 170 node dev/shootrv.mjs $s >> $o 2>&1 || echo "EXIT $?" >> $o; done

@@ -1,0 +1,25 @@
+// ---------- debug mode: see the shapes the game really uses for bumping into things and being shot (F3, or Options) ----------
+const DBG = { on: false, far: 60, max: 3000, wall: '#35d6ff', give: '#ffd83a', car: '#ff8a1f', body: '#3dff6e', head: '#ff3b3b', you: '#ffffff' }, dbgAt = { x: 1e9, z: 0, t: 0, n: {} }; // far: metres round the camera; max: boxes at once
+const dbgSet = () => { // one lot of lines: solid where you can see them, faint where something's in the way
+  const g = new T.BufferGeometry(), P = [], K = [], c = new T.Color(), l = [[true, 1], [false, .32]].map(([depthTest, opacity]) => { const m = new T.LineSegments(g, new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity, depthTest, depthWrite: false, fog: false, toneMapped: false })); m.frustumCulled = false; m.visible = false; m.renderOrder = 50; scene.add(m); return m; });
+  let size = 0; const o = { l, clear() { P.length = K.length = 0; }, ink(k) { c.set(k); }, line(a, b, d, e, f, h) { P.push(a, b, d, e, f, h); K.push(c.r, c.g, c.b, c.r, c.g, c.b); },
+    box(b, y0, y1) { const w = b.w + .015, d = b.d + .015, q = [[-w, -d], [w, -d], [w, d], [-w, d]].map(([u, v]) => [b.x + u * b.c + v * b.s, b.z - u * b.s + v * b.c]); y1 += .015; for (let i = 0; i < 4; i++) { const m = q[i], n = q[(i + 1) % 4]; o.line(m[0], y0, m[1], n[0], y0, n[1]); o.line(m[0], y1, m[1], n[0], y1, n[1]); o.line(m[0], y0, m[1], m[0], y1, m[1]); } },
+    tube(x, z, r, y0, y1) { const N = 12; for (let i = 0; i < N; i++) { const a = i / N * 2 * PI, b = (i + 1) / N * 2 * PI, ax = x + Math.cos(a) * r, az = z + Math.sin(a) * r, bx = x + Math.cos(b) * r, bz = z + Math.sin(b) * r; o.line(ax, y0, az, bx, y0, bz); o.line(ax, y1, az, bx, y1, bz); if (i % 3 === 0) o.line(ax, y0, az, ax, y1, az); } },
+    done() { const n = P.length; if (n > size || !size) { size = Math.max(6000, Math.ceil(n * 1.4 / 6) * 6); g.dispose(); for (const k of ['position', 'color']) g.setAttribute(k, new T.BufferAttribute(new Float32Array(size), 3).setUsage(T.DynamicDrawUsage)); } g.attributes.position.array.set(P); g.attributes.color.array.set(K); g.attributes.position.needsUpdate = g.attributes.color.needsUpdate = true; g.setDrawRange(0, n / 3); } }; return o; };
+let dbgStill = null, dbgMove = null;
+const dbgSolids = (x, z, moving) => { const s = new Set(), l = [], R = DBG.far; for (let i = Math.floor((x - R) / CS); i <= Math.floor((x + R) / CS); i++) for (let j = Math.floor((z - R) / CS); j <= Math.floor((z + R) / CS); j++) for (const b of cells.get(i * 4096 + j) || []) if (!s.has(b)) { s.add(b); if (!b.body === !moving) { const d = Math.hypot(...[b.x - x, b.z - z]) - Math.hypot(b.w, b.d); if (d < R) l.push([d, b]); } } if (l.length > DBG.max) { l.sort((a, b) => a[0] - b[0]); l.length = DBG.max; } return l.map(q => q[1]); };
+const dbgBox = (o, b) => { o.ink(b.owner ? DBG.car : b.body || b.give || b.prop ? DBG.give : DBG.wall); o.box(b, Math.min(b.y1, Math.max(b.y0, -.12)), b.y1); }; // buildings carry on down underground: only shown from the road up
+const dbgBody = (o, x, y, z, h, low) => { const top = 1.6 * h - low; o.ink(DBG.body); o.tube(x, z, .26, y, y + top - .1); o.ink(DBG.head); o.tube(x, z, .15, y + top - .16, y + top + .16); }; // the same sizes as body() in gunRay
+const dbgTick = dt => {
+  if (!DBG.on) return; const x = cam.position.x, z = cam.position.z, R = DBG.far, by = o => Math.abs(o.x - x) < R && Math.abs(o.z - z) < R, n = dbgAt.n;
+  dbgAt.t -= dt; if (dbgAt.t <= 0 || Math.hypot(x - dbgAt.x, z - dbgAt.z) > 5) { Object.assign(dbgAt, { x, z, t: .5 }); const l = dbgSolids(x, z, false); n.still = l.length; dbgStill.clear(); for (const b of l) dbgBox(dbgStill, b); dbgStill.done(); } // what stays put, looked up again twice a second
+  const o = dbgMove; o.clear(); const l = dbgSolids(x, z, true); n.loose = l.length; for (const b of l) dbgBox(o, b);
+  n.cars = 0; o.ink(DBG.car); for (const c of new Set([...cars, ...loose, ...drv()])) if (by(c)) { n.cars++; o.box(boxOf(c), (c.y || 0) + .25, (c.y || 0) + SPEC[c.k].h * .95); }
+  n.people = 0; for (const p of peds) if (!p.rag && by(p)) { n.people++; dbgBody(o, p.x, p.y || roadY(p.x, p.z), p.z, p.h || 1, (p.low || 0) * .36); }
+  for (const m of mates) if (!m.car && !m.rag && !m.fly && by(m)) dbgBody(o, m.x, m.y || 0, m.z, 1, m.cv === 2 ? .55 : 0);
+  if (me.on && me.third && !me.car && !me.rag && !me.fly && !me.act) { dbgBody(o, me.x, me.y, me.z, 1, cvr.on && cvr.low && !gun.raise ? .55 : 0); o.ink(DBG.you); o.tube(me.x, me.z, .38, me.y + .02, me.y + 1.75); } o.done();
+};
+const dbgGo = (v = !DBG.on) => { DBG.on = v; if (v && !dbgStill) { dbgStill = dbgSet(); dbgMove = dbgSet(); } dbgAt.t = 0; for (const s of [dbgStill, dbgMove]) if (s) for (const m of s.l) m.visible = v; $('dbg').hidden = !v; $('bhit').textContent = v ? 'Hide hitboxes' : 'Show hitboxes'; $('bhit').setAttribute('aria-pressed', v); };
+$('bhit').onclick = () => dbgGo(); for (const e of $('dbg').querySelectorAll('i')) e.style.background = DBG[e.dataset.k];
+addEventListener('keydown', e => { if (e.code !== 'F3' || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); if (!e.repeat) dbgGo(); }, true);
+

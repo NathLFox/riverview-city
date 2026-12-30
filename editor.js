@@ -32,7 +32,7 @@ function cityEditor(W) {
     if (ob.ramp) ob.ramp0 = { ...ob.ramp }; for (const s of 'xyz') if (box.max[s] - box.min[s] < .02) box.max[s] = box.min[s] + .02; return ob;
   };
   const light = (i, p) => { const G = W.glowG.attributes.position; p ? G.setXYZ(i, p.x, p.y, p.z) : G.setY(i, -99); G.needsUpdate = true; };
-  const setInst = (e, m) => { e.m = m; for (const a of e.at) { a.o.setMatrixAt(a.i, m); a.o.instanceMatrix.needsUpdate = true; if (a.o.boundingSphere) a.o.boundingSphere = null; if (a.tile && !a.tile.pair && e.m0) a.tile.grow = Math.max(a.tile.grow || 0, Math.hypot(m.elements[12] - e.m0.elements[12], m.elements[14] - e.m0.elements[14])); } };
+  const setInst = (e, m) => { e.m = m; for (const a of e.at) { a.o.setMatrixAt(a.i, m); a.o.instanceMatrix.needsUpdate = true; if (a.o.boundingSphere) a.o.boundingSphere = null; if (a.tile && e.m0) { const k = a.tile.pair ? 'moved' : 'grow'; a.tile[k] = Math.max(a.tile[k] || 0, Math.hypot(m.elements[12] - e.m0.elements[12], m.elements[14] - e.m0.elements[14])); } } };
   const apply = ob => { // put every part, wall, light and collision box where the state says
     ready(ob); const low = !ob.car && !ob.t.del && !ob.t.y && (ob.src || moved(ob)) ? W.roadY(ob.t.x, ob.t.z) : 0, t = low ? { ...ob.t, y: low } : ob.t; if (ob.ramp) ob.ramp.low = low; /* put down on a road, it stands on the road */ const D = ob.D = place(t).multiply(ob.inv), del = ob.del = !!t.del, none = () => new T.Matrix4().makeScale(0, 0, 0).setPosition(ob.x, 0, ob.z);
     // shop signs and awnings keep their real height however tall the building gets, and only squash if it drops below them
@@ -103,7 +103,7 @@ function cityEditor(W) {
 
   // ---------- saving: the artifact's own database, with a copy in this browser ----------
   const pack = ob => isChanged(ob) ? { n: ob.name, t: [ob.t.x, ob.t.y, ob.t.z, ob.t.ry, ob.t.sx, ob.t.sy, ob.t.sz].map(v => Math.round(v * 1e4) / 1e4), ...(ob.t.del ? { del: 1 } : {}), ...(ob.src ? { src: ob.src } : {}) } : null;
-  const LS = 'riverview-edits', SH = 16, shardOf = id => { let h = 0; for (const c of id) h = h * 31 + c.charCodeAt(0) >>> 0; return h % SH; };
+  const LS = RV.key ? 'riverview-edits-' + RV.key : 'riverview-edits' /* each city keeps its own */, SH = 16, shardOf = id => { let h = 0; for (const c of id) h = h * 31 + c.charCodeAt(0) >>> 0; return h % SH; };
   const store = { e: {}, dirty: {} }; let col = null, server = null, flushing = false, timer = 0, offline = true, later = null;
   try { Object.assign(store, JSON.parse(localStorage.getItem(LS) || '{}')); store.e ||= {}; store.dirty ||= {}; } catch (e) { }
   const keepLocal = () => { try { localStorage.setItem(LS, JSON.stringify(store)); return true; } catch (e) { return false; } };
@@ -133,7 +133,7 @@ function cityEditor(W) {
   };
   for (const id in LOCKED) if (!load(id, LOCKED[id]) && !LOCKED[id].firefox) console.warn('locked change not applied', id);
   for (const id in store.e) load(id, store.e[id]); roads(); W.drawMap();
-  self.claude?.use?.('db').then(db => { if (!db) return; col = db.collection('edits'); col.onSnapshot(s => { if (s.metadata.fromCache || s.metadata.hasPendingWrites) return; const docs = {}; for (const d of s.docs) docs[+d.id.slice(1)] = { ...(d.data().items || {}) }; take(docs); }, () => { offline = true; col = null; status(); }); }).catch(() => { });
+  self.claude?.use?.('db').then(db => { if (!db) return; col = db.collection(RV.key ? 'edits-fairfax' : 'edits') /* each city has its own, never mixed */ || null; if (!col) return; /* the desktop game keeps Fairfax's in its own storage */ col.onSnapshot(s => { if (s.metadata.fromCache || s.metadata.hasPendingWrites) return; const docs = {}; for (const d of s.docs) docs[+d.id.slice(1)] = { ...(d.data().items || {}) }; take(docs); }, () => { offline = true; col = null; status(); }); }).catch(() => { });
 
   // ---------- undo ----------
   const undo = [], redo = [], snapState = obs => obs.map(ob => [ob, { ...ob.t }]);

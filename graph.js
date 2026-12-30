@@ -1,7 +1,7 @@
 // Turns the traced roads into streets and junctions that cars and people can follow.
 function roadGraph(M) {
   const X = p => [(p[0] - M.CX) * M.K, (p[1] - M.CY) * M.K], hyp = Math.hypot;
-  const roads = M.roads.map(r => ({ c: r.c, p: r.p.map(X) }));
+  const roads = M.roads.map(r => ({ c: r.c, rural: r.rural, village: r.village, p: r.p.map(X) }));
   const proj = (p, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L)); return [a[0] + dx * t, a[1] + dz * t, t]; };
   // join loose ends to the street they nearly touch
   for (const r of roads) for (const e of [0, r.p.length - 1]) { let best = 16, at; for (const o of roads) if (o !== r) for (let i = 0; i < o.p.length - 1; i++) { const q = proj(r.p[e], o.p[i], o.p[i + 1]), d = hyp(q[0] - r.p[e][0], q[1] - r.p[e][1]); if (d < best) { best = d; at = q; } } if (at) r.p[e] = [at[0], at[1]]; }
@@ -19,7 +19,7 @@ function roadGraph(M) {
       const n = nodeAt(q.p); if (n === n0) continue; cur.push([n.x, n.z]); cur = cur.filter((p, i) => i === 0 || i === cur.length - 1 || (hyp(p[0] - n0.x, p[1] - n0.z) > 9 && hyp(p[0] - n.x, p[1] - n.z) > 9));
       let len = 0; for (let i = 1; i < cur.length; i++) len += hyp(cur[i][0] - cur[i - 1][0], cur[i][1] - cur[i - 1][1]);
       const same = edges.find(e => ((e.a === n0 && e.b === n) || (e.a === n && e.b === n0)) && Math.abs(e.len - len) < 25);
-      if (!same) { const p = chaikin(chaikin(cur)), s = [0]; for (let i = 1; i < p.length; i++) s.push(s[i - 1] + hyp(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); edges.push({ id: edges.length, c: r.c, a: n0, b: n, p, s, len: s[s.length - 1], hw: HW[r.c], sw: SW[r.c] }); }
+      if (!same) { const p = chaikin(chaikin(cur)), s = [0]; for (let i = 1; i < p.length; i++) s.push(s[i - 1] + hyp(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); edges.push({ id: edges.length, c: r.c, a: n0, b: n, p, s, len: s[s.length - 1], hw: HW[r.c], sw: r.rural ? .4 : SW[r.c], ...(r.rural ? { rural: true } : {}), ...(r.village ? { village: true } : {}) }); }
       n0 = n; cur = [[n.x, n.z]]; } });
   // position and heading part way along a street
   const at = (e, s) => { s = Math.max(0, Math.min(e.len, s)); let lo = 0, hi = e.s.length - 1; while (hi - lo > 1) { const m = lo + hi >> 1; if (e.s[m] <= s) lo = m; else hi = m; } const p = e.p[lo], q = e.p[hi], L = e.s[hi] - e.s[lo] || 1, t = (s - e.s[lo]) / L; return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, (q[0] - p[0]) / L, (q[1] - p[1]) / L]; };

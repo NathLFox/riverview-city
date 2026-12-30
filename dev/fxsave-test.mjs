@@ -1,0 +1,8 @@
+// Fairfax edits reach their own store on the page: TOWN=1 shootrv.mjs fxsave. Starts with edits only in the browser, as they were before v0.1.6.54
+export default async ({ cmd, ev, sleep, until, url }) => {
+  const load = async () => { await cmd('Page.navigate', { url }); await sleep(500); await until(() => ev('!!self.riverview'), 60000, 'reload'); await sleep(2500); }, J = async e => JSON.parse(await ev(`JSON.stringify(${e})`) ?? 'null'), LS = 'riverview-edits-crownford';
+  await ev(`(()=>{const l=riverview.objs.filter(o=>o.name==='Shop building'),t=(o,y)=>({n:o.name,t:[o.t.x,o.t.y,o.t.z,o.t.ry,1,y,1]}),a=l[3],b=l[9];localStorage.removeItem('mockdb');localStorage.removeItem('mockdb-edits-fairfax');localStorage.setItem('fxids',JSON.stringify([a.id,b.id]));localStorage.setItem('${LS}',JSON.stringify({e:{[a.id]:t(a,1.2),[b.id]:{...t(b,1),del:1}},dirty:{[a.id]:1,[b.id]:1}}))})()`);
+  const state = `(()=>{const ids=JSON.parse(localStorage.fxids),o=ids.map(i=>riverview.objs.find(o=>o.id===i)),d=JSON.parse(localStorage['mockdb-edits-fairfax']||'{}');return {city:riverview.CITY,taller:o[0].t.sy,removed:!!o[1].t.del,inFairfaxStore:Object.values(d).flatMap(v=>Object.keys(v.items)).filter(i=>ids.includes(i)).length,riverviewStore:localStorage.mockdb||'untouched',waiting:Object.keys(JSON.parse(localStorage['${LS}']||'{}').dirty||{}).length}})()`;
+  await load(); await until(() => ev(`Object.keys(JSON.parse(localStorage['${LS}']).dirty).length===0`), 15000, 'sent'); console.log('OLD EDITS SENT', JSON.stringify(await J(state)));
+  await ev(`localStorage.removeItem('${LS}')`); await load(); console.log('FROM THE PAGE ONLY', JSON.stringify(await J(state)));
+};

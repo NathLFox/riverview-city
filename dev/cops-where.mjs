@@ -1,0 +1,1 @@
+export default async ({ ev }) => console.log(await ev("(()=>{const r=riverview;return JSON.stringify({start:[Math.round(r.X(766)),Math.round(r.Z(427))],pits:r.PITS?[Math.round(r.PITS.x),Math.round(r.PITS.z)]:null,lot:r.LAP?[Math.round(r.LAP[10].x),Math.round(r.LAP[10].z)]:0,travel:(r.SPOTS||r.TRAVEL||[]).map(t=>t)})})()"));

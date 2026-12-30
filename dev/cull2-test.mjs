@@ -1,0 +1,5 @@
+// what the pieces of city are: TOWN=1 shootrv.mjs cullwhat
+export default async ({ ev }) => {
+  console.log(await ev(`(()=>{const r=riverview;let o=r.cam;while(o.parent)o=o.parent;const sc=o.isScene?o:(()=>{let q=r.hero;while(q.parent)q=q.parent;return q})();const by={},top=sc.children.length;let n=0;for(const m of sc.children){const g=m.geometry,k=m.isInstancedMesh?'inst':m.isMesh?'mesh':m.type,t=g?(g.index?g.index.count:g.attributes.position?.count||0)/3|0:0,id=k+' '+(g?g.uuid.slice(0,0)+t:'')+(m.castShadow?' cast':'');const b=by[id]||={n:0,items:0,tris:0,vis:0};b.n++;b.items+=m.count||1;b.tris+=t*(m.count||1);if(m.visible)b.vis++;n++}
+  const l=Object.entries(by).sort((a,b)=>b[1].n-a[1].n);return JSON.stringify({top,auto:sc.matrixWorldAutoUpdate,mats:sc.children.filter(m=>m.matrixAutoUpdate).length,kinds:l.length,list:l.slice(0,60).map(([k,b])=>k+': '+b.n+' pieces ('+b.vis+' on), '+b.items+' things, '+Math.round(b.tris/1000)+'k tris'),mesh:l.filter(([k])=>k.startsWith('mesh')).reduce((a,[,b])=>a+b.n,0)},null,1)})()`));
+};

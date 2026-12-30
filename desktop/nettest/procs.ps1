@@ -1,0 +1,1 @@
+Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'Riverview City 1996.exe' } | ForEach-Object { "$($_.ProcessId) parent $($_.ParentProcessId) $($_.CreationDate) " + $_.CommandLine.Substring(0,[Math]::Min(420,$_.CommandLine.Length)) }

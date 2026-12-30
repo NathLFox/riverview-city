@@ -1,0 +1,12 @@
+// hitboxes on show: shootrv.mjs dbg
+export default async ({ cmd, ev, snap, sleep }) => {
+  const f3 = async () => { for (const type of ['keyDown', 'keyUp']) await cmd('Input.dispatchKeyEvent', { type, code: 'F3', key: 'F3', windowsVirtualKeyCode: 114 }); await sleep(400); };
+  const st = async n => console.log('DBG', n, await ev("JSON.stringify([riverview.DBG.on,!dbg.hidden,bhit.textContent,riverview.dbgAt.n])"));
+  await ev("riverview.me.third||riverview.person(true);1"); await sleep(600); await st('off'); await f3(); await st('F3'); await snap('dbg-street');
+  console.log('DBG cost ms', await ev(`(()=>{const r=riverview,T=v=>{r.dbgGo(v);r.tick(1/60);const a=performance.now();for(let i=0;i<40;i++)r.tick(1/60);return +((performance.now()-a)/40).toFixed(2)};return JSON.stringify([T(false),T(true),T(false),T(true)])})()`));
+  console.log('DBG agrees with bullets', await ev(`(()=>{const r=riverview,m=r.me,o={shots:0,wrong:0};const inb=(b,x,y,z,y0,y1)=>{const a=x-b.x,c=z-b.z;return Math.abs(a*b.c-c*b.s)<b.w+.03&&Math.abs(a*b.s+c*b.c)<b.d+.03&&y>y0-.03&&y<y1+.03};for(let i=0;i<200;i++){const a=i*.0314,h=r.gunRay(m.x,m.y+1.2,m.z,Math.sin(a),0,Math.cos(a),50,m);if(h.k!=='wall')continue;o.shots++;const x=m.x+Math.sin(a)*h.d,z=m.z+Math.cos(a)*h.d;const c=r.cam.position;if(![...r.dbgSolids(c.x,c.z,false),...r.dbgSolids(c.x,c.z,true)].some(b=>inb(b,x,m.y+1.2,z,b.y0,b.y1)))o.wrong++}return JSON.stringify(o)})()`));
+  await ev("bopt.click();1"); await sleep(400); await snap('dbg-opts'); await ev("bhit.click();optx.click();1"); await sleep(300); await st('button turns it off');
+};
+export const cars = async ({ ev, snap, sleep }) => { // vehicles and people up close: dbgcars
+  console.log('DBG by a car', await ev(`(()=>{const r=riverview,m=r.me;const V=[...r.parked].filter(p=>p.b).sort((a,b)=>Math.hypot(a.x-m.x,a.z-m.z)-Math.hypot(b.x-m.x,b.z-m.z))[0]||r.cars[0];m.x=V.x+Math.sin(V.ry)*4;m.z=V.z+Math.cos(V.ry)*4;m.yaw=Math.atan2(m.x-V.x,m.z-V.z);m.pitch=-.15;r.dbgGo(true);for(let i=0;i<60;i++)r.tick(1/60);const P=r.peds.filter(p=>!p.rag).slice(0,3);P.forEach((p,i)=>{p.x=V.x+Math.cos(m.yaw)*(i-1)*1.4-Math.sin(m.yaw)*-2.6;p.z=V.z-Math.sin(m.yaw)*(i-1)*1.4+Math.cos(m.yaw)*2.6});r.tick(1/60);return JSON.stringify(r.dbgAt.n)})()`)); await snap('dbg-cars');
+  console.log('DBG cost ms', await ev(`(()=>{const r=riverview,T=v=>{r.dbgGo(v);r.tick(1/60);const a=performance.now();for(let i=0;i<60;i++)r.tick(1/60);return +((performance.now()-a)/60).toFixed(2)};return JSON.stringify([T(false),T(true),T(false),T(true)])})()`)); };

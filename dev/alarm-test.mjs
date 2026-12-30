@@ -1,0 +1,14 @@
+// how loud an alarm is, and on which side, at different distances (rendered offline, the real sound)
+export default async ({ ev }) => {
+  await ev('self.requestAnimationFrame=()=>0;1'); await new Promise(f => setTimeout(f, 100));
+  console.log(await ev(`(async()=>{const r=riverview,m=r.me,Q=22050,R=n=>+n.toFixed(2),out={};r.free();m.car=null;Object.assign(m,{x:0,y:0,z:0,yaw:0,pitch:0,on:true,fly:false});r.person(false);r.cam.position.set(0,1.7,0);r.cam.rotation.set(0,0,0);
+    const rms=a=>{let best=0,n=0;for(const i of [0,1,2,3,4]){const f=i%2?640:860,i0=Q*(.07+i*.4)|0,N=Q*.24|0;let c=0,s=0;for(let k=0;k<N;k++){const w=2*Math.PI*f*k/Q;c+=a[i0+k]*Math.cos(w);s+=a[i0+k]*Math.sin(w)}best+=2*Math.hypot(c,s)/N;n++}return best/n*1000},go=async(c,each)=>{const o=new OfflineAudioContext(2,Q*2.5,Q);r.sound(o);r.cars.forEach(q=>{q.x=9000;q.z=9000});for(let k=1;k<148;k++)o.suspend(k/60).then(()=>{if(k===2&&c)r.alarms?r.alarm(c):r.alarm(r.heardAt(c.x,c.z));each&&each(k,c);r.cars.forEach(q=>{q.x=9000;q.z=9000});r.hear(1/60);o.resume()});const b=await o.startRendering();if(r.alarms)r.alarms.length=0;return [R(rms(b.getChannelData(0))),R(rms(b.getChannelData(1)))]};
+    out['no alarm']=await go(null);for(const d of [2,10,25,50,80,120,600])out[d+' m to the right']=await go({x:d,z:0});out['10 m to the left']=await go({x:-10,z:0});
+    const own={x:0,z:0,k:0};m.car=own;out['the car you are driving, moving off']=await go(own,(k,c)=>{c.x+=.3;m.x=c.x});m.x=0;m.car={x:0,z:0,k:0};out['10 m away, heard from inside another car']=await go({x:10,z:0});m.car=null;const c={x:2,z:0};out['driven off without you']=await go(c,(k,c)=>{c.x+=.5});return JSON.stringify(out,null,1)})()`));
+  // the three ways one goes off, with the dice loaded
+  console.log(await ev(`(()=>{const r=riverview,m=r.me,D=Math.random,out={};r.gl.render=()=>{};r.sound(new OfflineAudioContext(2,22050*30,22050));const l=r.parked.filter(o=>!o.gone&&o.b&&o.k===0);const seen=c=>r.alarms.map(a=>({itsOwnCar:a.c===c||Math.hypot(a.c.x-c.x,a.c.z-c.z)<.01,x:Math.round(a.c.x)}));
+    const at=o=>{r.free();r.alarms.length=0;Object.assign(m,{x:o.x+Math.sin(o.ry)*1.75,z:o.z+Math.cos(o.ry)*1.75,y:0,vx:0,vz:0,ground:true,on:true})};
+    at(l[0]);Math.random=()=>0;r.getIn({V:l[0],from:'parked'});Math.random=D;out.nicked={n:r.alarms.length,onTheCarYouDrive:r.alarms[0]?.c===m.car};r.free();
+    at(l[1]);Math.random=()=>0;const V=r.wake(l[1].b);Math.random=D;out.crashedInto={n:r.alarms.length,x:r.alarms[0]&&Math.abs(r.alarms[0].c.x-l[1].x)<.5};
+    m.car=null;const o=l[5];at(o);r.person(false);m.yaw=Math.atan2(-(o.x-m.x),-(o.z-m.z));for(let i=0;i<5;i++)r.tick(1/60);r.alarms.length=0;Math.random=()=>0;for(let k=0;k<4;k++){r.attack();for(let i=0;i<25;i++)r.tick(1/60)}Math.random=D;out.punched={n:r.alarms.length,thatCar:r.alarms[0]?.c===o};return JSON.stringify(out)})()`));
+};

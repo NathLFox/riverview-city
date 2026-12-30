@@ -1,0 +1,5 @@
+// falls that take long to get up from: why? shootrv.mjs slowup
+export default async ({ ev }) => console.log(await ev(`(()=>{const r=riverview,m=r.me,draw=r.gl.render,R=n=>Math.round(n*100)/100;r.gl.render=()=>{};r.time(13);const out={n:0,slow:[]};let sum=0;
+for(let k=0;k<60;k++){const h=[8,14,20,30][k%4];r.free();if(m.rag)r.ragEnd();r.person(true);const run=k%3*3,yaw=k*.7;Object.assign(m,{x:r.X(265),z:r.Z(460),y:h,yaw,pitch:-.1,vx:-Math.sin(yaw)*run,vz:-Math.cos(yaw)*run,vy:0,ground:false,fly:false,fallT:0,ragNext:null,hurt:null,hp:undefined,cy:h+1.68,face:yaw+Math.PI});for(const q of r.peds)if(Math.hypot(q.x-m.x,q.z-m.z)<30){q.rag=null;q.x+=400}
+let t=0,hits=0,maxAfter=0,seen=false,near=99;while(t<20){r.tick(1/60);t+=1/60;if(m.rag)seen=true;if(seen&&!m.rag)break;if(m.rag&&t>3.5){const P=m.rag.p[0],O=m.rag.o[0];maxAfter=Math.max(maxAfter,P.distanceTo(O)*120);near=Math.min(near,...r.cars.map(c=>Math.hypot(c.x-P.x,c.z-P.z)))}}out.n++;sum+=Math.min(t,20);if(t>6.5)out.slow.push({k,h,up:R(t),speedAfter:R(maxAfter),nearestCar:R(near),y:R(m.y)})}
+out.mean=R(sum/out.n);r.gl.render=draw;return JSON.stringify(out)})()`));

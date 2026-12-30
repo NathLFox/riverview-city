@@ -3,7 +3,7 @@
 import fs from 'node:fs'; import path from 'node:path';
 const src = path.resolve('..'), out = path.resolve('app');
 fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });
-for (const f of ['city.js', 'editor.js', 'map.js', 'graph.js']) fs.copyFileSync(path.join(src, f), path.join(out, f));
+for (const f of ['city.js', 'editor.js', 'map.js', 'town.js', 'graph.js']) fs.copyFileSync(path.join(src, f), path.join(out, f));
 fs.cpSync('vendor', path.join(out, 'vendor'), { recursive: true }); fs.copyFileSync('shim.js', path.join(out, 'shim.js'));
 let html = fs.readFileSync(path.join(src, 'index.html'), 'utf8');
 { const v = (p => p.build?.buildVersion || p.version)(JSON.parse(fs.readFileSync('package.json', 'utf8'))); if (!html.includes('>v' + v + '</div>')) throw Error('the page does not say v' + v + ': run node dev/parts/p36.mjs in the folder above first'); }

@@ -1,0 +1,1 @@
+(async () => { const r = riverview, wait = ms => new Promise(f => setTimeout(f, ms)); const city = r.CITY, rl = localStorage.getItem('rl'); r.net.name = 'Hosty'; await r.hostGame(); if (!r.net.host) return { err: 'host failed', city, status: r.net.status }; await wait(30000); return { city, reloadedAfterMs: rl, peers: r.net.peers.size, mates: r.mates.length }; })()

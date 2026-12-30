@@ -1,0 +1,13 @@
+// ---------- the grain of the road: a normal map of chippings rolled into tar, so the light catches every stone. Laid by where you are in the world, so it runs unbroken through junctions and bridges ----------
+const GRIT = { size: 1024, tile: 3, stones: 15000, r: [3, 7.5], bump: 1.5, wear: .5, line: .55, gap: .3, wet: .3 }; // pixels across; metres it covers; how many chippings, and their size in pixels; how steep; how much a slower, broader unevenness adds; how much shows through painted lines; how dark the gaps between the stones are; how much it breaks up reflections in the wet
+const gritT = (() => {
+  const N = GRIT.size, H = new Float32Array(N * N), out = new Uint8Array(N * N * 4); let seed = 1996; const dice = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; // its own dice: the city's must not be touched
+  for (let i = 0; i < GRIT.stones; i++) { // each a lump with a flattish, tilted top, sunk to its own depth
+    const x = dice() * N, y = dice() * N, r = GRIT.r[0] + (GRIT.r[1] - GRIT.r[0]) * dice() ** 1.6, a = dice() * 7, k = .65 + dice() * .35, c = Math.cos(a), s = Math.sin(a), top = .55 + dice() * .45, tx = (dice() - .5) * .5, ty = (dice() - .5) * .5, R = Math.ceil(r);
+    for (let v = -R; v <= R; v++) for (let u = -R; u <= R; u++) { const p = (u * c + v * s) / r, q = (v * c - u * s) / r / k, d = p * p + q * q; if (d >= 1) continue; const h = top * (1 - d * d) * (1 + p * tx + q * ty), j = ((y + v | 0) + N) % N * N + ((x + u | 0) + N) % N; if (h > H[j]) H[j] = h; }
+  }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const at = (a, b) => H[((y + b + N) % N) * N + (x + a + N) % N], i = (y * N + x) * 4, dx = (at(-1, 0) - at(1, 0)) * GRIT.bump, dz = (at(0, -1) - at(0, 1)) * GRIT.bump, l = Math.hypot(dx, dz, 1); out[i] = 127.5 + dx / l * 127.5; out[i + 1] = 127.5 + dz / l * 127.5; out[i + 2] = 127.5 + 127.5 / l; out[i + 3] = H[y * N + x] * 255; }
+  const t = new T.DataTexture(out, N, N); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
+})();
+const gritU = { value: gritT }, gritOf = m => m.userData.grit ?? (m.map === asphalt ? 1 : 0);
+const gritHead = `uniform sampler2D uGrit; vec3 gritAt(vec2 p){ vec4 a=texture2D(uGrit,p/${GRIT.tile.toFixed(2)}),b=texture2D(uGrit,vec2(p.x*.8-p.y*.6,p.x*.6+p.y*.8)*.071); return vec3(a.xy*2.-1.+(b.xy*2.-1.)*${GRIT.wear.toFixed(2)},a.w); }`; // the second look, bigger and turned, hides the repeat

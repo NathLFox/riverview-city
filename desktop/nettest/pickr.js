@@ -1,0 +1,1 @@
+(async () => { localStorage.removeItem('rl'); const t0 = performance.now(), was = riverview.CITY; addEventListener('pagehide', () => localStorage.setItem('rl', String(Math.round(performance.now() - t0)))); document.getElementById('pickr').click(); await new Promise(f => setTimeout(f, 5000)); return { was, stillHere: true }; })()
